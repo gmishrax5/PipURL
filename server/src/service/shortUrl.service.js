@@ -5,6 +5,11 @@ import { generateNanoId } from '../utils/helper.js';
 
     export const createShortUrlWithoutUser = async (url) => {
         const shortUrl = await generateNanoId(7);
+        
+        if(!url) {
+            throw new BadRequestError('URL is not generated');
+        }
+
         await saveShortUrl(shortUrl, url);
         return shortUrl;
 };
