@@ -19,11 +19,15 @@ export const saveShortUrl = async (shortUrl, longUrl, userId) => {
     }
     
     await newUrl.save();
-
-}}
-catch (error) {
-    throw new Error('Could not save short URL.');
-}
+    }
+    
+    catch (error) {
+        if ( error.code === 11000) {
+            throw new ConflictError('Short URL already exists.');
+        
+        }
+        throw new Error(error);
+}};
 
 export const getShortUrl = async (shortUrl) => {
     return await urlSchema.findOneAndUpdate({ short_url: shortUrl }, { $inc: { clicks: 1 } }, { new: true });
