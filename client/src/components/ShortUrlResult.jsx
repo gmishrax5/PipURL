@@ -11,6 +11,7 @@ function ShortUrlResult({ shortUrl, copied, onCopy }) {
         rel="noreferrer"
       >
         {shortUrl}
+        
       </a>
       <button
         className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
