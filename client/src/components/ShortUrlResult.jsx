@@ -1,5 +1,6 @@
 function ShortUrlResult({ shortUrl, copied, onCopy }) {
-  if (!shortUrl) return null
+
+   if (!shortUrl) return null
 
   return (
     <section className="mt-5 flex items-center justify-between gap-3 rounded-md border border-gray-200 p-3" aria-live="polite">
