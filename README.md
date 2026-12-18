@@ -1,6 +1,6 @@
 # PipURL
 
-PipURL is a URL shortener. The current repository contains an Express and MongoDB server under `server/`. The `client/` directory has no application files yet.
+PipURL is a URL shortener with a React and Vite client under `client/` and an Express and MongoDB API under `server/`. Users can submit an HTTP or HTTPS destination, receive a short link, and copy it to share.
 
 ## Architecture
 
@@ -38,6 +38,25 @@ flowchart LR
 | `server/src/models/` | Defines the MongoDB document schema for a short link. |
 | `server/src/config/` | Connects Mongoose to MongoDB. |
 | `server/src/utils/` | Contains short-code generation, async route wrapping, and centralized error handling. |
+
+## Client application
+
+The client entry point mounts `App` from `client/src/main.jsx`. The main screen and its interaction logic live in `client/src/App.jsx`:
+
+- The form accepts a destination URL and checks that it uses `http://` or `https://` before submitting.
+- While the create request is in progress, the form is disabled and shows a loading state.
+- A successful response is displayed as a clickable short link with a button to copy it to the clipboard.
+- Validation, server, and clipboard errors are shown in the page so the user can recover.
+
+The client sends `POST /api/create/` to `VITE_API_URL` and uses `http://localhost:8080` when that setting is missing. The create endpoint is expected to return the short URL as plain text on success and may return a JSON object containing an `error` message on failure. For a different API host, set `VITE_API_URL` in the client environment.
+
+Run the client in a separate terminal:
+
+```sh
+cd client
+npm install
+npm run dev
+```
 
 ## Request flows
 
@@ -96,6 +115,6 @@ Each short-link document has:
 
 ## Current scope
 
-The current API creates anonymous links and redirects by code. A service function for associating links with a user exists, but there is no user model, authentication flow, or client application in this repository yet.
+The current API creates anonymous links and redirects by code. The client provides the link creation interface. A service function for associating links with a user exists, but there is no user model or authentication flow yet.
 
 The service and DAO currently reference `BadRequestError` and `ConflictError` without importing them from the error utility. The missing-URL and duplicate-code error paths therefore need those imports before they can return the intended application error responses.
