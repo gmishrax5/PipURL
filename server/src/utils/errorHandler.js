@@ -1,4 +1,6 @@
 
+        // Central Express error middleware: return known application errors with
+        // their status and keep unexpected failures behind a generic 500 response.
         export const errorHandler = (err, req, res, next) => {
             if (err instanceof AppError) {
                 return res.status(err.statusCode).json({ 
@@ -20,6 +22,7 @@
 
 
 
+        // Base class for errors that carry an HTTP status intended for clients.
         export class AppError extends Error {
             statusCode;
             isOperational;
@@ -36,6 +39,7 @@
             }
         }
 
+        // Common HTTP error types let services signal intent to the error handler.
         export class NotFoundError extends AppError {
             constructor(message= 'Resource not found') {
                 super(message, 404);
@@ -63,4 +67,4 @@
             constructor(message= 'Resource not found') {
                 super(message, 401);
             }
-        }        
+        }

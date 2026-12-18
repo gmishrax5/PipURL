@@ -1,5 +1,6 @@
 import urlSchema from "../models/shorturl.modelchem.js";
 
+// DAO (data access) module: translate service requests into MongoDB operations.
 export const saveShortUrl = async (shortUrl, longUrl, userId) => {
     
     try{
@@ -30,6 +31,7 @@ export const saveShortUrl = async (shortUrl, longUrl, userId) => {
 }};
 
 export const getShortUrl = async (shortUrl) => {
+    // Atomically fetch the destination and count this redirect as a click.
     return await urlSchema.findOneAndUpdate({ short_url: shortUrl }, { $inc: { clicks: 1 } }, { new: true });
 
 }
