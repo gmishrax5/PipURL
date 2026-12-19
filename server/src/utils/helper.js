@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid';
 import jwt from 'jsonwebtoken';
-import { cookiesOptions } from '../config/config';
+import { cookiesOptions } from '../config/config.js';
 
 
 
