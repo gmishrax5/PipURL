@@ -1,12 +1,15 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
-dotenv.config();
+import { fileURLToPath } from 'node:url';
 import connectDB from './src/config/mongoose.config.js';
 import urlSchema from './src/models/shorturl.modelchem.js'; 
 import shortUrlRoutes from './src/routes/shortUrl.routes.js';
 import { redirectFromShortUrl } from './src/controllers/shortUrl.controller.js';
 import { errorHandler } from './src/utils/errorHandler.js';
+import authRoutes from './src/routes/auth.routes.js';
+
+dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
 const app = express();
 
@@ -22,6 +25,7 @@ app.use(cors());
 
 
 // POST /api/create creates a short URL; the router owns the endpoint details.
+app.use("/api/auth", authRoutes);
 app.use('/api/create', shortUrlRoutes);
 
 

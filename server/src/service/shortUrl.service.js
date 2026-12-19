@@ -1,6 +1,6 @@
 import { saveShortUrl } from '../dao/shortUrl.js';
 import { generateNanoId } from '../utils/helper.js';
-
+import shortUrlSchema from '../models/shorturl.modelchem.js';
 
 
     // Anonymous-link flow: generate a code, check that a URL was provided, persist the mapping,
