@@ -1,5 +1,6 @@
 import { nanoid } from 'nanoid';
 import jwt from 'jsonwebtoken';
+import { cookiesOptions } from '../config/config';
 
 
 
@@ -11,9 +12,10 @@ export const generateNanoId = (length) => {
 
 
 export const signToken = (payload) => {
-    return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
+return jwt.sign(payload, process.env.JWT_SECRET, cookiesOptions);
 }
 
+
 export const verifyToken = (token) => {
-return jwt.sign(payload, process.env.JWT_SECRET, cookie);}
+return jwt.verify(token, process.env.JWT_SECRET, cookiesOptions);}
 
