@@ -1,43 +1,30 @@
-import registerUser from "../models/user.model.js";
+import User from "../models/user.model.js";
 import { ConflictError } from "../utils/errorHandler.js";
 
-
 export const findUserByEmail = async (email) => {
-    try {
-        const user = await registerUser.findOne({ email });
-        return user;
-
-    } catch (error) {
-        throw new Error('Error finding user by email: ' + error.message);
-    }
+    const normalizedEmail = email.trim().toLowerCase();
+    return User.findOne({ email: normalizedEmail });
 };
 
-
 export const findUserById = async (id) => {
-    try {
-        const user = await registerUser.findById(id);
-        return user;
-    } catch (error) {
-        throw new Error('Error finding user by ID: ' + error.message);
-    }
-};  
+    return User.findById(id).select("-password");
+};
 
 export const createUser = async (name, email, password) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+        throw new ConflictError("User already exists");
+    }
+
     try {
-        const existingUser = await registerUser.findOne({ email });
-        if (existingUser) {
-            throw new ConflictError('User already exists');
-        }
-    
-        const newUser = new registerUser({ name, email, password });
-
+        const newUser = new User({ name: name.trim(), email: normalizedEmail, password });
         await newUser.save();
-        
         return newUser;
-
-    } 
-    
-    catch (error) {
-        throw new Error('Error creating user: ' + error.message);
+    } catch (error) {
+        if (error?.code === 11000) {
+            throw new ConflictError("User already exists");
+        }
+        throw error;
     }
 };

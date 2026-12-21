@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createShortUrl } from '../api/shortUrlApi.js'
 import ShortUrlResult from '../components/ShortUrlResult.jsx'
 import UrlForm from '../components/UrlForm.jsx'
@@ -9,6 +9,20 @@ function HomePage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
+
+  function handleUrlChange(nextUrl) {
+    setUrl(nextUrl)
+    if (error) setError('')
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -39,7 +53,10 @@ function HomePage() {
     try {
       await navigator.clipboard.writeText(shortUrl)
       setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
     } catch {
       setError('Could not copy the link. Select it and copy it instead.')
     }
@@ -51,7 +68,7 @@ function HomePage() {
           <h1 className="mb-5 text-center text-2xl font-bold">PipURL</h1>
           <UrlForm
             url={url}
-            onUrlChange={setUrl}
+            onUrlChange={handleUrlChange}
             loading={loading}
             error={error}
             onSubmit={handleSubmit}
