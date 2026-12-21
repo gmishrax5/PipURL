@@ -1,0 +1,31 @@
+import type { Request, Response } from 'express';
+import { AUTH_COOKIE_NAME, cookiesOptions } from '../config/env.js';
+import {
+  loginUser as loginUserService,
+  registerUser as registerUserService,
+} from '../service/auth.service.js';
+import type { LoginInput, RegisterInput } from '../validators/auth.validator.js';
+
+// Handle POST /api/auth/register: create user, set auth cookie, and return success message
+export async function registerUser(
+  req: Request<unknown, unknown, RegisterInput>,
+  res: Response
+): Promise<void> {
+  const { name, email, password } = req.body;
+  const token = await registerUserService(name, email, password);
+
+  res.cookie(AUTH_COOKIE_NAME, token, cookiesOptions);
+  res.status(201).json({ success: true, message: 'User registered successfully' });
+}
+
+// Handle POST /api/auth/login: verify credentials, set auth cookie, and return success message
+export async function loginUser(
+  req: Request<unknown, unknown, LoginInput>,
+  res: Response
+): Promise<void> {
+  const { email, password } = req.body;
+  const token = await loginUserService(email, password);
+
+  res.cookie(AUTH_COOKIE_NAME, token, cookiesOptions);
+  res.status(200).json({ success: true, message: 'User logged in successfully' });
+}

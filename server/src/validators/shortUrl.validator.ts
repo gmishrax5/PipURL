@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+const SLUG_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
+const SHORT_CODE_PARAM_REGEX = /^[a-zA-Z0-9_-]+$/;
+
+// Only allow safe http:// or https:// URLs and normalize them with URL.href
+const httpUrlSchema = z
+  .string({ error: 'URL is required.' })
+  .trim()
+  .min(1, 'URL is required.')
+  .pipe(
+    z.url({
+      protocol: /^https?$/,
+      error: 'Enter a valid URL starting with http:// or https://',
+    })
+  )
+  .transform((value) => new URL(value).href);
+
+// Validation rules for POST /api/create/ (slug is optional; blank/whitespace is ignored)
+export const createShortUrlSchema = z.object({
+  url: httpUrlSchema,
+  slug: z
+    .string()
+    .trim()
+    .transform((value) => value || undefined)
+    .refine((value) => value === undefined || SLUG_REGEX.test(value), {
+      message: 'Custom slug must be 3-30 characters using letters, numbers, "-" or "_".',
+    })
+    .optional(),
+});
+
+// Validation rules for GET /:id short-code route parameter
+export const shortCodeParamSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1, 'Short code is required.')
+    .regex(SHORT_CODE_PARAM_REGEX, 'Invalid short code format.'),
+});
+
+export type CreateShortUrlInput = z.infer<typeof createShortUrlSchema>;
+export type ShortCodeParamInput = z.infer<typeof shortCodeParamSchema>;
