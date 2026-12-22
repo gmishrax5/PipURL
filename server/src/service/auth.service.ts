@@ -37,8 +37,13 @@ export async function registerUser(name: string, email: string, password: string
   }
 }
 
-// Verify email and password with bcrypt, upgrade older lower-cost hashes, and return a JWT
-export async function loginUser(email: string, password: string): Promise<string> {
+export interface LoginResult {
+  readonly token: string;
+  readonly user: AuthenticatedUser;
+}
+
+// Verify email and password with bcrypt, upgrade older lower-cost hashes, and return JWT + user
+export async function loginUser(email: string, password: string): Promise<LoginResult> {
   const normalizedEmail = email.trim().toLowerCase();
   // Explicitly include password because userSchema sets select: false by default
   const user = await User.findOne({ email: normalizedEmail }).select('+password');
@@ -59,5 +64,12 @@ export async function loginUser(email: string, password: string): Promise<string
     await user.save();
   }
 
-  return signToken({ id: user._id.toString() });
+  return {
+    token: signToken({ id: user._id.toString() }),
+    user: {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+    },
+  };
 }

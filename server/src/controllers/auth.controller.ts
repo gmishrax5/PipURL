@@ -18,16 +18,20 @@ export async function registerUser(
   res.status(201).json({ success: true, message: 'User registered successfully' });
 }
 
-// Handle POST /api/auth/login: verify credentials, set auth cookie, and return success message
+// Handle POST /api/auth/login: verify credentials, set auth cookie, and return safe user info
 export async function loginUser(
   req: Request<unknown, unknown, LoginInput>,
   res: Response
 ): Promise<void> {
   const { email, password } = req.body;
-  const token = await loginUserService(email, password);
+  const { token, user } = await loginUserService(email, password);
 
   res.cookie(AUTH_COOKIE_NAME, token, cookiesOptions);
-  res.status(200).json({ success: true, message: 'User logged in successfully' });
+  res.status(200).json({
+    success: true,
+    message: 'User logged in successfully',
+    user,
+  });
 }
 
 // Handle POST /api/auth/logout: clear the HttpOnly auth cookie

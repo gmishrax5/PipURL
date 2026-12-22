@@ -1,9 +1,14 @@
-import { Link, useRouteContext } from '@tanstack/react-router'
+import { useSelector } from 'react-redux'
+import { Link } from '@tanstack/react-router'
+import { selectAuthUser } from '../../store/slice/authSlice.js'
 
 // Protected dashboard page for /dashboard.
-// Receives the verified user from dashboardRoute's beforeLoad hook.
+// Reads the authenticated user directly from Redux store (guarded by dashboardRoute.beforeLoad).
 function DashboardPage() {
-  const { user } = useRouteContext({ from: '/dashboard' })
+  const user = useSelector(selectAuthUser)
+
+  // Avoid flashing an empty greeting during logout transition
+  if (!user) return null
 
   return (
     <section className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 text-center shadow-sm">

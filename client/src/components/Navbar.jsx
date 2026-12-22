@@ -1,24 +1,32 @@
 import { useState } from 'react'
-import { Link, useRouteContext, useRouter, useRouterState } from '@tanstack/react-router'
+import { useDispatch, useSelector } from 'react-redux'
+import { Link, useRouter, useRouterState } from '@tanstack/react-router'
+import { logout, selectAuthUser } from '../../store/slice/authSlice.js'
 import { logoutUser } from '../api/user.api.js'
 
-// Top navigation bar with the app name on the left and Login (or Dashboard + Logout) on the right.
+// Top navigation bar powered by Redux auth state:
+// shows Login when logged out, or user name + Dashboard (on /) + Logout when logged in.
 function Navbar() {
+  const dispatch = useDispatch()
   const router = useRouter()
-  const { user } = useRouteContext({ from: '__root__' })
+  const user = useSelector(selectAuthUser)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const showDashboardLink = Boolean(user) && pathname === '/'
 
-  // Clear the auth cookie on the server, refresh route context, and go back to /
+  // Clear cookie on server, reset Redux state, and sync router context
   async function handleLogout() {
     setLogoutError('')
     setLoggingOut(true)
     try {
       await logoutUser()
-      await router.navigate({ to: '/' })
-      await router.invalidate()
+      dispatch(logout())
+      if (pathname === '/') {
+        await router.invalidate()
+      } else {
+        await router.navigate({ to: '/' })
+      }
     } catch (error) {
       setLogoutError(error?.message || 'Could not log out. Please try again.')
     } finally {
@@ -69,7 +77,10 @@ function Navbar() {
 
       {/* Surface logout errors rather than failing silently */}
       {logoutError && (
-        <p className="border-t border-red-200 bg-red-50 px-4 py-1.5 text-center text-xs text-red-600" role="alert">
+        <p
+          className="border-t border-red-200 bg-red-50 px-4 py-1.5 text-center text-xs text-red-600"
+          role="alert"
+        >
           {logoutError}
         </p>
       )}
