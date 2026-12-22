@@ -5,6 +5,7 @@ import { redirectFromShortUrl } from './controllers/shortUrl.controller.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import shortUrlRoutes from './routes/shortUrl.routes.js';
+import urlRoutes from './routes/url.routes.js';
 
 // Create and configure the Express application (kept separate from server.ts for clean testing)
 export function createApp(): Express {
@@ -35,6 +36,7 @@ export function createApp(): Express {
   // API routes
   app.use('/api/auth', authRoutes);
   app.use('/api/create', shortUrlRoutes);
+  app.use('/api/urls', urlRoutes);
 
   // Short-link redirect route
   app.get('/:id', redirectFromShortUrl);

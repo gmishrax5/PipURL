@@ -1,27 +1,24 @@
 import { useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
-import { logout, selectAuthUser } from '../../store/slice/authSlice.js'
-import { logoutUser } from '../api/user.api.js'
+import { selectAuthUser } from '../../store/slice/authSlice.js'
+import { useLogoutMutation } from '../queries/auth.queries.js'
 
-// Top navigation bar powered by Redux auth state:
+// Top navigation bar powered by Redux auth state + TanStack Query logout mutation:
 // shows Login when logged out, or user name + Dashboard (on /) + Logout when logged in.
 function Navbar() {
-  const dispatch = useDispatch()
   const router = useRouter()
   const user = useSelector(selectAuthUser)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const [loggingOut, setLoggingOut] = useState(false)
+  const logoutMutation = useLogoutMutation()
   const [logoutError, setLogoutError] = useState('')
   const showDashboardLink = Boolean(user) && pathname === '/'
 
-  // Clear cookie on server, reset Redux state, and sync router context
+  // Clear cookie on server, reset Redux + Query caches, and sync router context
   async function handleLogout() {
     setLogoutError('')
-    setLoggingOut(true)
     try {
-      await logoutUser()
-      dispatch(logout())
+      await logoutMutation.mutateAsync()
       if (pathname === '/') {
         await router.invalidate()
       } else {
@@ -29,8 +26,6 @@ function Navbar() {
       }
     } catch (error) {
       setLogoutError(error?.message || 'Could not log out. Please try again.')
-    } finally {
-      setLoggingOut(false)
     }
   }
 
@@ -58,10 +53,10 @@ function Navbar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                disabled={loggingOut}
+                disabled={logoutMutation.isPending}
                 className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loggingOut ? 'Logging out...' : 'Logout'}
+                {logoutMutation.isPending ? 'Logging out...' : 'Logout'}
               </button>
             </>
           ) : (

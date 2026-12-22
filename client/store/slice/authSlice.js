@@ -1,9 +1,7 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { getCurrentUser } from '../../src/api/user.api.js'
+import { createSlice } from '@reduxjs/toolkit'
 
-// Check the HttpOnly cookie once on app load via GET /api/auth/me
-export const fetchCurrentUser = createAsyncThunk('auth/fetchCurrentUser', getCurrentUser)
-
+// Minimal Redux slice holding canonical authenticated session state.
+// Server fetching/caching is handled by TanStack Query (auth.queries.js).
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
@@ -22,13 +20,6 @@ const authSlice = createSlice({
       state.isAuthenticated = false
       state.initialized = true
     },
-  },
-  extraReducers: (builder) => {
-    builder.addCase(fetchCurrentUser.fulfilled, (state, action) => {
-      state.user = action.payload
-      state.isAuthenticated = Boolean(action.payload)
-      state.initialized = true
-    })
   },
 })
 

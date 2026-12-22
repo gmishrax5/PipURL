@@ -74,6 +74,21 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
     assert.equal(logoutRes.status, 200);
     assert.match(logoutRes.headers.get('set-cookie') ?? '', /accessToken=;/);
 
+    const anonSlugRes = await fetch(`${baseUrl}/api/create/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com', slug: 'my-slug' }),
+    });
+    assert.equal(anonSlugRes.status, 401);
+
+    const myUrlsUnauthRes = await fetch(`${baseUrl}/api/urls`);
+    assert.equal(myUrlsUnauthRes.status, 401);
+
+    const deleteUrlUnauthRes = await fetch(`${baseUrl}/api/urls/507f1f77bcf86cd799439011`, {
+      method: 'DELETE',
+    });
+    assert.equal(deleteUrlUnauthRes.status, 401);
+
     const notFoundRes = await fetch(`${baseUrl}/api/unknown/route`);
     assert.equal(notFoundRes.status, 404);
     const notFoundBody = (await notFoundRes.json()) as { success: boolean; error: string };

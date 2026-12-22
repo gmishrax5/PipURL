@@ -1,16 +1,13 @@
 import { createRootRoute } from '@tanstack/react-router'
-import { fetchCurrentUser } from '../../store/slice/authSlice.js'
 import RootLayout from '../RootLayout.jsx'
+import { ensureAuthSession } from '../utils/helper.js'
 
-// Root route hydrates Redux auth state once via GET /api/auth/me
-// and passes { user } into router context for route guards (auth.route.js, dashboard.js).
+// Root route hydrates Redux + TanStack Query session once via GET /api/auth/me
+// on initial load/refresh so authenticated sessions persist cleanly.
 export const rootRoute = createRootRoute({
   beforeLoad: async ({ context }) => {
-    const { store } = context
-    if (!store.getState().auth.initialized) {
-      await store.dispatch(fetchCurrentUser())
-    }
-    return { user: store.getState().auth.user }
+    const auth = await ensureAuthSession(context)
+    return { user: auth.user }
   },
   component: RootLayout,
 })

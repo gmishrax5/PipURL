@@ -1,9 +1,24 @@
-import type { Types } from 'mongoose';
+import mongoose, { type Types } from 'mongoose';
 import ShortUrl, { type IShortUrl } from '../models/shortUrl.model.js';
-import { AppError, ConflictError, isDuplicateKeyError, NotFoundError } from '../utils/errors.js';
+import {
+  AppError,
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  isDuplicateKeyError,
+  NotFoundError,
+} from '../utils/errors.js';
 import { generateShortCode } from '../utils/helper.js';
 
 const MAX_CODE_GENERATION_ATTEMPTS = 5;
+
+export interface UserShortUrlItem {
+  readonly _id: Types.ObjectId;
+  readonly full_url: string;
+  readonly short_url: string;
+  readonly clicks: number;
+  readonly createdAt?: Date;
+}
 
 // Save a single shortUrl document in MongoDB
 async function insertShortUrl(
@@ -81,4 +96,30 @@ export async function getDestinationUrl(shortCode: string): Promise<string> {
   }
 
   return record.full_url;
+}
+
+// Fetch all short URLs owned by the authenticated user (newest first)
+export async function listUserShortUrls(userId: Types.ObjectId): Promise<UserShortUrlItem[]> {
+  return ShortUrl.find({ user: userId })
+    .select('_id full_url short_url clicks createdAt')
+    .sort({ createdAt: -1 })
+    .lean<UserShortUrlItem[]>();
+}
+
+// Delete a short URL only if it belongs to the authenticated user (403 otherwise)
+export async function deleteUserShortUrl(urlId: string, userId: Types.ObjectId): Promise<void> {
+  if (!mongoose.isValidObjectId(urlId)) {
+    throw new BadRequestError('Invalid URL id.');
+  }
+
+  const record = await ShortUrl.findById(urlId).select('_id user');
+  if (!record) {
+    throw new NotFoundError('Short URL not found.');
+  }
+
+  if (!record.user || !record.user.equals(userId)) {
+    throw new ForbiddenError('You do not have permission to delete this short URL.');
+  }
+
+  await record.deleteOne();
 }

@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
+import mongoose from 'mongoose';
 import { AUTH_COOKIE_NAME, cookiesOptions } from '../config/env.js';
 import { findUserById } from '../service/auth.service.js';
 import { UnauthorizedError } from '../utils/errors.js';
@@ -29,6 +30,7 @@ export function clearAuthCookie(res: Response): void {
     httpOnly: cookiesOptions.httpOnly,
     secure: cookiesOptions.secure,
     sameSite: cookiesOptions.sameSite,
+    path: cookiesOptions.path,
   });
 }
 
@@ -39,6 +41,11 @@ async function resolveUserFromCookie(req: Request, res: Response): Promise<boole
 
   try {
     const decoded = verifyToken(token);
+    if (!mongoose.isValidObjectId(decoded.id)) {
+      clearAuthCookie(res);
+      return false;
+    }
+
     const user = await findUserById(decoded.id);
     if (!user) {
       clearAuthCookie(res);

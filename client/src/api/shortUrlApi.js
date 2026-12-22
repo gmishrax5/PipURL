@@ -1,10 +1,15 @@
 import { apiRequest } from './apiClient.js'
 
-// Send a long URL to POST /api/create/ and return the generated short URL string.
-export async function createShortUrl(url) {
+// Send a long URL (and optional custom slug when logged in) to POST /api/create/.
+export async function createShortUrl(input) {
+  const body =
+    typeof input === 'string'
+      ? { url: input }
+      : { url: input.url, ...(input.slug ? { slug: input.slug } : {}) }
+
   const payload = await apiRequest('/api/create/', {
     method: 'POST',
-    body: { url },
+    body,
     fallbackError: 'Could not shorten that link.',
   })
 
@@ -17,4 +22,20 @@ export async function createShortUrl(url) {
   }
 
   return shortUrl
+}
+
+// Fetch all short URLs owned by the currently authenticated user
+export async function getMyShortUrls() {
+  const data = await apiRequest('/api/urls', {
+    fallbackError: 'Could not load your short URLs.',
+  })
+  return data?.urls ?? []
+}
+
+// Delete a short URL owned by the currently authenticated user
+export function deleteShortUrl(id) {
+  return apiRequest(`/api/urls/${id}`, {
+    method: 'DELETE',
+    fallbackError: 'Could not delete that short URL.',
+  })
 }

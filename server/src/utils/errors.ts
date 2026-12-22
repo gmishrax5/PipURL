@@ -24,6 +24,13 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+// 403 - Logged in, but not permitted to access or modify this resource
+export class ForbiddenError extends AppError {
+  constructor(message = 'Forbidden') {
+    super(message, 403);
+  }
+}
+
 // 404 - Requested link or route does not exist
 export class NotFoundError extends AppError {
   constructor(message = 'Resource not found') {

@@ -1,9 +1,10 @@
-import { createRoute, redirect } from '@tanstack/react-router'
+import { createRoute } from '@tanstack/react-router'
 import AuthPage from '../pages/AuthPage.jsx'
+import { redirectIfAuthenticated } from '../utils/helper.js'
 import { rootRoute } from './routing.js'
 
 // Auth route (/auth) that renders the Login / Register page.
-// Accepts an optional relative ?redirect=/... search param and redirects users away if already logged in.
+// Redirects already-signed-in users away and validates optional ?redirect=/... paths.
 export const authRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/auth',
@@ -15,10 +16,6 @@ export const authRoute = createRoute({
         ? search.redirect
         : undefined,
   }),
-  beforeLoad: ({ context, search }) => {
-    if (context.user) {
-      throw redirect({ to: search.redirect || '/' })
-    }
-  },
+  beforeLoad: redirectIfAuthenticated,
   component: AuthPage,
 })

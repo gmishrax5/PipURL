@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
 const SHORT_CODE_PARAM_REGEX = /^[a-zA-Z0-9_-]+$/;
+const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health']);
 
 // Only allow safe http:// or https:// URLs and normalize them with URL.href
 const httpUrlSchema = z
@@ -25,6 +26,9 @@ export const createShortUrlSchema = z.object({
     .transform((value) => value || undefined)
     .refine((value) => value === undefined || SLUG_REGEX.test(value), {
       message: 'Custom slug must be 3-30 characters using letters, numbers, "-" or "_".',
+    })
+    .refine((value) => value === undefined || !RESERVED_SLUGS.has(value.toLowerCase()), {
+      message: 'That custom slug is reserved.',
     })
     .optional(),
 });

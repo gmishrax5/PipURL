@@ -25,6 +25,12 @@ void test('createShortUrlSchema treats empty/whitespace slug as undefined and re
 
   assert.throws(() => createShortUrlSchema.parse({ url: 'javascript:alert(1)' }));
   assert.throws(() => createShortUrlSchema.parse({ url: 'https://example.com', slug: 'ab' }));
+  assert.throws(() =>
+    createShortUrlSchema.parse({ url: 'https://example.com', slug: 'dashboard' })
+  );
+  assert.throws(() =>
+    createShortUrlSchema.parse({ url: 'https://example.com', slug: 'dashboard' })
+  );
 });
 
 void test('shortCodeParamSchema validates code characters', () => {
