@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
+import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { selectIsAuthenticated } from '../../store/slice/authSlice.js'
 import { useCreateShortUrlMutation } from '../queries/auth.queries.js'
 import ShortUrlResult from './ShortUrlResult.jsx'
@@ -11,6 +12,8 @@ const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health'])
 // Reusable URL shortener panel shared by HomePage and DashboardPage.
 // Only shows the custom slug input when the user is authenticated in Redux.
 function UrlShortener() {
+  const navigate = useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
   const isAuthenticated = useSelector(selectIsAuthenticated)
   const createMutation = useCreateShortUrlMutation()
   const [url, setUrl] = useState('')
@@ -73,6 +76,9 @@ function UrlShortener() {
       setShortUrl(created)
       setUrl('')
       setSlug('')
+      if (isAuthenticated && pathname !== '/dashboard') {
+        await navigate({ to: '/dashboard' })
+      }
     } catch (requestError) {
       setError(requestError.message || 'Could not connect to the server. Please try again.')
     }
