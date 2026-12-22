@@ -1,93 +1,151 @@
 # PipURL
 
-PipURL is a URL shortener with a React and Vite client under `client/` and an Express and MongoDB API under `server/`. Users can submit an HTTP or HTTPS destination, receive a short link, and copy it to share.
+PipURL is a full-stack URL shortener with a **React + Vite + Tailwind CSS + TanStack Router** client under `client/` and a strict **TypeScript + Express 5 + Mongoose 9 + Zod** API under `server/`. Users can shorten HTTP/HTTPS links anonymously or log in to manage authenticated links and access the protected dashboard.
 
 ## Architecture
 
-The server keeps HTTP handling, business rules, and database access in separate modules:
-
 ```mermaid
 flowchart LR
-    Client[Browser or API client] --> App[Express app and middleware]
-    App -->|POST /api/create/| CreateRoute[Create route]
-    CreateRoute --> CreateController[Create controller]
-    CreateController --> CreateService[Creation service]
-    CreateService --> IdHelper[Short-code helper]
-    CreateService --> DAO[Short URL DAO]
-    App -->|GET /:id| RedirectController[Redirect controller]
-    RedirectController --> DAO
-    DAO --> Model[Mongoose model]
-    Model --> Mongo[(MongoDB)]
-    CreateController -->|201 with short link| Client
-    RedirectController -->|Redirect to full_url| Client
-    CreateController -. rejected promise .-> Wrapper[Async wrapper]
-    RedirectController -. rejected promise .-> Wrapper
-    Wrapper --> Errors[Central error middleware]
-    Errors -->|JSON error response| Client
+    Browser[React + TanStack Router Client] -->|"POST /api/create/ (credentials: include)"| App[Express App]
+    Browser -->|"POST /api/auth/* & GET /api/auth/me"| App
+    App --> AuthRoutes["/api/auth routes"]
+    App --> CreateRoutes["/api/create routes"]
+    App -->|"GET /:id"| RedirectCtrl[shortUrl.controller]
+    AuthRoutes --> Validate[Zod validateBody]
+    Validate --> AuthCtrl[auth.controller]
+    AuthCtrl --> AuthSvc[auth.service]
+    CreateRoutes --> OptAuth[optionalAuthMiddleware]
+    OptAuth --> Validate
+    Validate --> ShortCtrl[shortUrl.controller]
+    ShortCtrl --> ShortSvc[shortUrl.service]
+    RedirectCtrl --> ShortSvc
+    AuthSvc --> Models[(Mongoose Models / MongoDB)]
+    ShortSvc --> Models
+    App --> Err[Central errorHandler]
 ```
 
-### Module responsibilities
+## Project Structure
 
-| Module | Responsibility |
-| --- | --- |
-| `server/app.js` | Loads environment settings, configures Express middleware, mounts routes, and starts the HTTP server and database connection. |
-| `server/src/routes/` | Maps HTTP method and path combinations to controller functions. |
-| `server/src/controllers/` | Reads request data, calls services or the DAO, and creates HTTP responses. |
-| `server/src/service/` | Holds link creation logic, including code generation and optional user association. |
-| `server/src/dao/` | Performs MongoDB reads and writes through the model. |
-| `server/src/models/` | Defines the MongoDB document schema for a short link. |
-| `server/src/config/` | Connects Mongoose to MongoDB. |
-| `server/src/utils/` | Contains short-code generation, async route wrapping, and centralized error handling. |
-
-## Client application
-
-The client entry point mounts `App` from `client/src/main.jsx`. The main screen and its interaction logic live in `client/src/App.jsx`:
-
-- The form accepts a destination URL and checks that it uses `http://` or `https://` before submitting.
-- While the create request is in progress, the form is disabled and shows a loading state.
-- A successful response is displayed as a clickable short link with a button to copy it to the clipboard.
-- Validation, server, and clipboard errors are shown in the page so the user can recover.
-
-The client sends `POST /api/create/` to `VITE_API_URL` and uses `http://localhost:8080` when that setting is missing. The create endpoint is expected to return the short URL as plain text on success and may return a JSON object containing an `error` message on failure. For a different API host, set `VITE_API_URL` in the client environment.
-
-Run the client in a separate terminal:
-
-```sh
-cd client
-npm install
-npm run dev
+```text
+PipURL/
+├── .gitignore
+├── README.md
+├── client/
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── main.jsx                  # TanStack Router setup (defaultPreload, fallbacks)
+│       ├── RootLayout.jsx            # Shared flex layout (<Navbar /> + <Outlet />)
+│       ├── api/
+│       │   ├── apiClient.js          # Shared fetch wrapper with credentials & error handling
+│       │   ├── shortUrlApi.js        # createShortUrl()
+│       │   └── user.api.js           # loginUser, registerUser, logoutUser, cached getCurrentUser
+│       ├── components/
+│       │   ├── FormField.jsx         # Shared labeled input primitive
+│       │   ├── LoginForm.jsx
+│       │   ├── Navbar.jsx            # Dynamic Login / Dashboard / Logout navigation
+│       │   ├── RegisterForm.jsx
+│       │   ├── ShortUrlResult.jsx
+│       │   └── UrlForm.jsx
+│       ├── pages/
+│       │   ├── AuthPage.jsx          # Switches between Login and Register
+│       │   ├── DashboardPage.jsx     # Protected dashboard view
+│       │   └── HomePage.jsx          # URL shortener form & clipboard copy
+│       └── routing/
+│           ├── auth.route.js         # /auth (guest redirect when already logged in)
+│           ├── dashboard.js          # /dashboard (auth guard via beforeLoad)
+│           ├── fallbacks.jsx         # 404 NotFoundFallback & ErrorFallback
+│           ├── homepage.js           # /
+│           ├── routeTree.js          # Combined route tree
+│           └── routing.js            # rootRoute loading session user via /api/auth/me
+└── server/
+    ├── eslint.config.mjs
+    ├── package.json
+    ├── tsconfig.json
+    ├── src/
+    │   ├── app.ts                    # Express app factory (CORS, routes, 404, errorHandler)
+    │   ├── server.ts                 # Database connection & HTTP server bootstrap
+    │   ├── config/
+    │   │   ├── db.ts                 # Mongoose connection helper
+    │   │   └── env.ts                # Zod env validation & cookie configuration
+    │   ├── controllers/
+    │   │   ├── auth.controller.ts
+    │   │   └── shortUrl.controller.ts
+    │   ├── middleware/
+    │   │   ├── auth.middleware.ts    # optionalAuthMiddleware & requireAuthMiddleware
+    │   │   ├── error.middleware.ts   # Centralized error & 404 handlers
+    │   │   └── validate.middleware.ts# Zod request body validation
+    │   ├── models/
+    │   │   ├── shortUrl.model.ts
+    │   │   └── user.model.ts         # bcryptjs (cost 12), select: false, toJSON stripping
+    │   ├── routes/
+    │   │   ├── auth.routes.ts
+    │   │   └── shortUrl.routes.ts
+    │   ├── service/
+    │   │   ├── auth.service.ts       # Register, login, timing-safe comparison, round upgrades
+    │   │   └── shortUrl.service.ts   # Code generation, collision retries, click tracking
+    │   ├── types/
+    │   │   └── express.d.ts          # Express Request augmentation (req.user)
+    │   ├── utils/
+    │   │   ├── errors.ts             # Custom HTTP AppError subclasses
+    │   │   └── helper.ts             # NanoID code generator & JWT helpers
+    │   └── validators/
+    │       ├── auth.validator.ts     # Email normalization & 72-byte bcrypt check
+    │       └── shortUrl.validator.ts # HTTP/HTTPS URL & custom slug validation
+    └── tests/
+        ├── app.test.ts
+        ├── env.test.ts
+        ├── password.test.ts
+        └── validators.test.ts
 ```
 
-## Request flows
+## Client Routes & Auth Flow
 
-### Create a short link
+| Path | Page | Behavior |
+| --- | --- | --- |
+| `/` | `HomePage` | Public URL shortener form (`POST /api/create/`). Attaches `user` if signed in. |
+| `/auth` | `AuthPage` | Login / Register toggle. Registering returns to Login with a confirmation notice; signing in stores an `HttpOnly` cookie and redirects to `?redirect` or `/`. Logged-in users are redirected away automatically. |
+| `/dashboard` | `DashboardPage` | Protected by `beforeLoad`. Unauthenticated visitors are redirected to `/auth?redirect=/dashboard`. |
 
-1. Send a `POST` request to `/api/create/` with a JSON body containing `url`.
-2. The route calls `createShortUrl` in the controller.
-3. The controller calls `createShortUrlWithoutUser` in the service.
-4. The service generates a seven-character Nano ID and asks the DAO to save the destination and code.
-5. The DAO creates a Mongoose document. MongoDB stores it with a click count of zero.
-6. The controller returns status `201` and the short link as plain text. The link is formed from `APP_URL` followed by the generated code.
+`Navbar` adapts dynamically using session context from `rootRoute`:
+- Logged out: shows **Login**.
+- Logged in on `/`: shows user's name, **Dashboard**, and **Logout**.
+- Logged in on `/dashboard`: shows user's name and **Logout**.
 
-Example request:
+## API Reference
 
-```http
-POST /api/create/
-Content-Type: application/json
+| Method & Path | Auth | Body / Params | Response |
+| --- | --- | --- | --- |
+| `GET /api/health` | Public | — | `200 { "status": "ok" }` |
+| `POST /api/auth/register` | Public | `{ name, email, password }` | `201 { "success": true, "message": "..." }` |
+| `POST /api/auth/login` | Public | `{ email, password }` | `200 { "success": true, "message": "..." }` + sets `HttpOnly` `accessToken` cookie |
+| `POST /api/auth/logout` | Public | — | `200 { "success": true, "message": "..." }` + clears `accessToken` cookie |
+| `GET /api/auth/me` | Required | Cookie `accessToken` | `200 { "success": true, "user": { _id, name, email } }` or `401` |
+| `POST /api/create/` | Optional | `{ url, slug? }` | `201 { "shortUrl": "http://localhost:8080/<code>" }` |
+| `GET /:id` | Public | `:id` short code | `302` redirect to `full_url` (atomically increments `clicks`) or `404` |
 
-{"url":"https://example.com/page"}
+## Setup & Running Locally
+
+### Prerequisites
+- **Node.js** `22+` and **npm**
+- Running **MongoDB** instance
+
+### 1. Configure Server Environment (`server/.env`)
+
+```dotenv
+MONGO_URI=mongodb://localhost:27017/PipURL
+APP_URL=http://localhost:8080/
+JWT_SECRET=your-secret-at-least-32-chars-in-production
+# Optional:
+# PORT=8080
+# JWT_EXPIRES_IN=7d
+# CLIENT_URL=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-### Redirect through a short link
+> **Note:** When `NODE_ENV=production`, `JWT_SECRET` must be at least 32 characters. `APP_URL` must use `http://` or `https://`.
 
-1. A browser requests `GET /:id`, where `:id` is the generated code.
-2. The controller asks the DAO to find that code.
-3. The DAO finds the matching document and increments its click count.
-4. The controller redirects the browser to the saved `full_url`.
-
-## Run the server
-
-Use Node.js with npm, then install dependencies and start the development server:
+### 2. Start Backend (`server/`)
 
 ```sh
 cd server
@@ -95,26 +153,34 @@ npm install
 npm run dev
 ```
 
-The server listens on port `8080`. Create `server/.env` with the settings below:
+For production build & execution:
 
-```dotenv
-MONGO_URI=mongodb://127.0.0.1:27017/pipurl
-APP_URL=http://localhost:8080/
+```sh
+npm run build
+npm start
 ```
 
-`MONGO_URI` is used by Mongoose. `APP_URL` is the public base URL prepended to each generated code; include a trailing slash.
+### 3. Start Frontend (`client/`)
 
-## Data model
+In a separate terminal:
 
-Each short-link document has:
+```sh
+cd client
+npm install
+npm run dev
+```
 
-- `full_url`: the destination URL.
-- `short_url`: the unique short code.
-- `clicks`: the redirect count, starting at zero.
-- `user`: an optional reference for links associated with a user.
+Open `http://localhost:5173` in your browser (matching `http://localhost:8080` so `HttpOnly` auth cookies work properly). To point the client at a different API host, set `VITE_API_URL` in `client/.env`.
 
-## Current scope
+## Verification Scripts
 
-The current API creates anonymous links and redirects by code. The client provides the link creation interface. A service function for associating links with a user exists, but there is no user model or authentication flow yet.
+### Server (`cd server`)
+- `npm run typecheck` — Run `tsc --noEmit`
+- `npm run lint` — Run ESLint (`typescript-eslint` strict rules)
+- `npm run format:check` — Verify Prettier formatting
+- `npm test` — Run unit and HTTP route tests (`tsx --test`)
+- `npm run build` — Clean `dist/` and compile TypeScript to JavaScript
 
-The service and DAO currently reference `BadRequestError` and `ConflictError` without importing them from the error utility. The missing-URL and duplicate-code error paths therefore need those imports before they can return the intended application error responses.
+### Client (`cd client`)
+- `npm run lint` — Run ESLint
+- `npm run build` — Build production bundle with Vite
