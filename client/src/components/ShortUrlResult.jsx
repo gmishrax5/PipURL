@@ -1,9 +1,13 @@
+// Displays the generated short link along with a button to copy it to the clipboard.
 function ShortUrlResult({ shortUrl, copied, onCopy }) {
-
-   if (!shortUrl) return null
+  // Render nothing until a short URL has been created
+  if (!shortUrl) return null
 
   return (
-    <section className="mt-5 flex items-center justify-between gap-3 rounded-md border border-gray-200 p-3" aria-live="polite">
+    <section
+      className="mt-5 flex items-center justify-between gap-3 rounded-md border border-gray-200 p-3"
+      aria-live="polite"
+    >
       <a
         className="break-all text-blue-700 underline"
         href={shortUrl}
@@ -11,8 +15,6 @@ function ShortUrlResult({ shortUrl, copied, onCopy }) {
         rel="noreferrer"
       >
         {shortUrl}
-        
-        
       </a>
       <button
         className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"

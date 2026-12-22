@@ -1,28 +1,20 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+import { apiRequest } from './apiClient.js'
 
+// Send a long URL to POST /api/create/ and return the generated short URL string.
 export async function createShortUrl(url) {
-  const res = await fetch(`${API_URL}/api/create/`, {
+  const payload = await apiRequest('/api/create/', {
     method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
+    body: { url },
+    fallbackError: 'Could not shorten that link.',
   })
 
-  const contentType = res.headers.get('content-type') || ''
-  const payload = contentType.includes('application/json')
-    ? await res.json()
-    : await res.text()
+  const rawShortUrl =
+    typeof payload === 'object' && payload !== null ? payload.shortUrl : payload
+  const shortUrl = String(rawShortUrl || '').trim()
 
-  if (!res.ok) {
-    const message = typeof payload === 'object' && payload !== null
-      ? payload.error || payload.message
-      : payload
-    throw new Error(message || 'Could not shorten that link.')
+  if (!shortUrl) {
+    throw new Error('Server did not return a short URL.')
   }
 
-  if (typeof payload === 'object' && payload !== null) {
-    return (payload.shortUrl || '').trim()
-  }
-
-  return String(payload).trim()
+  return shortUrl
 }

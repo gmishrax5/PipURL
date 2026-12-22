@@ -14,8 +14,8 @@ export async function findUserById(id: string | Types.ObjectId): Promise<Authent
   return User.findById(id).select('_id name email').lean<AuthenticatedUser>();
 }
 
-// Create a new user account (password is hashed by the User pre-save hook) and return a JWT
-export async function registerUser(name: string, email: string, password: string): Promise<string> {
+// Create a new user account (password is hashed by the User pre-save hook)
+export async function registerUser(name: string, email: string, password: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
   const existingUser = await User.findOne({ email: normalizedEmail }).select('_id').lean();
   if (existingUser) {
@@ -29,7 +29,6 @@ export async function registerUser(name: string, email: string, password: string
       password,
     });
     await newUser.save();
-    return signToken({ id: newUser._id.toString() });
   } catch (error: unknown) {
     if (isDuplicateKeyError(error)) {
       throw new ConflictError('User already exists.');
