@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { createApp } from '../src/app.js';
+import { buildVercelPreviewMatchers, createApp } from '../src/app.js';
 import { signToken, verifyToken } from '../src/utils/helper.js';
+
+void test('buildVercelPreviewMatchers scopes preview URLs strictly to configured project', () => {
+  const matchers = buildVercelPreviewMatchers(['https://pip-url.vercel.app']);
+  assert.equal(matchers.length, 1);
+  assert.equal(
+    matchers.some((m) => m.test('https://pip-url-git-main-gmishrax5s-projects.vercel.app')),
+    true
+  );
+  assert.equal(
+    matchers.some((m) => m.test('https://other-app.vercel.app')),
+    false
+  );
+  assert.equal(
+    matchers.some((m) => m.test('https://pip-url.attacker.vercel.app')),
+    false
+  );
+});
 
 void test('signToken and verifyToken round-trip user id', () => {
   const token = signToken({ id: '550e8400-e29b-41d4-a716-446655440000' });
@@ -37,6 +54,11 @@ void test('Express app handles security headers, health, auth guards, validation
       headers: { Origin: 'https://evil.example.com' },
     });
     assert.equal(corsDeniedRes.status, 403);
+
+    const evilVercelRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://some-other-app.vercel.app' },
+    });
+    assert.equal(evilVercelRes.status, 403);
 
     const faviconRes = await fetch(`${baseUrl}/favicon.ico`);
     assert.equal(faviconRes.status, 204);

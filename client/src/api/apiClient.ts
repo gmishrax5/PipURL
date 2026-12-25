@@ -1,5 +1,8 @@
-// Base backend API URL (normalized without trailing slashes; override via VITE_API_URL)
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080')
+// Base backend API URL (dev defaults to localhost:8080; prod uses VITE_API_URL or same-origin /api proxy)
+const rawApiUrl = import.meta.env.VITE_API_URL;
+const API_URL = (
+  rawApiUrl !== undefined ? rawApiUrl : import.meta.env.DEV ? 'http://localhost:8080' : ''
+)
   .trim()
   .replace(/\/+$/, '');
 
@@ -20,8 +23,12 @@ export interface ApiRequestOptions {
   readonly fallbackError?: string;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 // Shared typed fetch wrapper used by all API modules.
-// Always sends credentials so the HttpOnly auth cookie works across requests.
+// Always sends credentials and retries idempotent GET calls once on transient network/502/503 blips.
 export async function apiRequest<T>(
   path: string,
   { method = 'GET', body, fallbackError = 'Request failed.' }: ApiRequestOptions = {}
@@ -36,14 +43,34 @@ export async function apiRequest<T>(
     init.body = JSON.stringify(body);
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, init);
-  } catch {
-    throw new ApiError(
-      'Unable to reach the server. Check your connection or backend availability.',
-      0
-    );
+  const targetUrl = `${API_URL}${path}`;
+  const maxAttempts = method === 'GET' ? 2 : 1;
+  let res: Response | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      res = await fetch(targetUrl, init);
+      if (attempt < maxAttempts && (res.status === 502 || res.status === 503)) {
+        await sleep(800);
+        continue;
+      }
+      break;
+    } catch (networkError: unknown) {
+      if (attempt < maxAttempts) {
+        await sleep(800);
+        continue;
+      }
+      console.error(`[PipURL API] Request failed for ${method} ${targetUrl}:`, networkError);
+      const message =
+        typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'You appear to be offline. Check your internet connection and retry.'
+          : 'Unable to reach the backend server right now. Check your network or CORS configuration and try again.';
+      throw new ApiError(message, 0);
+    }
+  }
+
+  if (!res) {
+    throw new ApiError('Unable to reach the backend server. Please try again.', 0);
   }
 
   const contentType = res.headers.get('content-type') || '';

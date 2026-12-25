@@ -10,10 +10,31 @@ import shortUrlRoutes from './routes/shortUrl.routes.js';
 import urlRoutes from './routes/url.routes.js';
 import { ForbiddenError } from './utils/errors.js';
 
+// Build project-scoped regexes for *.vercel.app origins (allows preview URLs for that exact project only)
+export function buildVercelPreviewMatchers(origins: readonly string[]): RegExp[] {
+  const matchers: RegExp[] = [];
+  for (const origin of origins) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.vercel.app')) {
+        const slug = parsed.hostname.slice(0, -'.vercel.app'.length);
+        const escapedSlug = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (escapedSlug) {
+          matchers.push(new RegExp(`^https:\\/\\/${escapedSlug}-[a-z0-9-]+\\.vercel\\.app$`));
+        }
+      }
+    } catch {
+      // Ignore malformed origin strings
+    }
+  }
+  return matchers;
+}
+
 // Create and configure the Express application (kept separate from server.ts for clean testing)
 export function createApp(): Express {
   const app = express();
   const allowedOrigins = new Set(env.corsOrigins);
+  const vercelPreviewMatchers = buildVercelPreviewMatchers(env.corsOrigins);
 
   // Trust the first reverse proxy (Render, Railway, Nginx, ALB) so req.ip and Secure cookies work
   if (env.nodeEnv === 'production') {
@@ -36,7 +57,10 @@ export function createApp(): Express {
           return;
         }
         const normalizedOrigin = requestOrigin.trim().replace(/\/+$/, '');
-        if (allowedOrigins.has(normalizedOrigin)) {
+        if (
+          allowedOrigins.has(normalizedOrigin) ||
+          vercelPreviewMatchers.some((pattern) => pattern.test(normalizedOrigin))
+        ) {
           callback(null, true);
           return;
         }
