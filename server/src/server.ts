@@ -1,11 +1,31 @@
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
-import { checkDatabaseConnection, closeDatabase } from './db/index.js';
+import { closeDatabase, connectDatabaseWithRetry } from './db/index.js';
+
+function warnOnCrossSiteCookieMismatch(): void {
+  if (env.nodeEnv !== 'production' || env.cookieSameSite === 'none') return;
+
+  const appHost = new URL(env.appUrl).hostname;
+  const hasDifferentClientHost = env.corsOrigins.some((origin) => {
+    try {
+      return new URL(origin).hostname !== appHost;
+    } catch {
+      return false;
+    }
+  });
+
+  if (hasDifferentClientHost) {
+    console.warn(
+      'Warning: CLIENT_URL and APP_URL use different hosts; set COOKIE_SAME_SITE=none if cross-origin cookies are blocked.'
+    );
+  }
+}
 
 // Verify PostgreSQL connectivity first, then start the HTTP server with graceful shutdown
 async function startServer(): Promise<void> {
-  await checkDatabaseConnection();
+  warnOnCrossSiteCookieMismatch();
+  await connectDatabaseWithRetry();
   console.log('PostgreSQL connected');
 
   const app = createApp();

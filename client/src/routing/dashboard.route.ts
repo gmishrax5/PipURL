@@ -15,7 +15,7 @@ export const dashboardRoute = createRoute({
   beforeLoad: ({ context, location }) => checkAuth({ context, location }),
   loader: async ({ context }) => {
     try {
-      return await context.queryClient.ensureQueryData(myUrlsQueryOptions);
+      return await context.queryClient.ensureQueryData(myUrlsQueryOptions(1));
     } catch (error) {
       // If the session cookie expired mid-tab, reset Redux + cache and redirect to login
       if (error instanceof ApiError && error.status === 401) {

@@ -22,11 +22,7 @@ function AuthPage() {
     await loginMutation.mutateAsync(credentials);
     await router.invalidate();
     if (router.state.location.pathname === '/auth') {
-      if (redirectTo) {
-        await navigate({ href: redirectTo });
-      } else {
-        await navigate({ to: '/' });
-      }
+      await navigate({ to: redirectTo ?? '/' });
     }
   }
 
@@ -37,23 +33,27 @@ function AuthPage() {
     setShowRegister(false);
   }
 
-  return showRegister ? (
-    <RegisterForm
-      onSubmit={handleRegister}
-      onSwitchToLogin={() => {
-        setNotice('');
-        setShowRegister(false);
-      }}
-    />
-  ) : (
-    <LoginForm
-      onSubmit={handleLogin}
-      notice={notice}
-      onSwitchToRegister={() => {
-        setNotice('');
-        setShowRegister(true);
-      }}
-    />
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center">
+      {showRegister ? (
+        <RegisterForm
+          onSubmit={handleRegister}
+          onSwitchToLogin={() => {
+            setNotice('');
+            setShowRegister(false);
+          }}
+        />
+      ) : (
+        <LoginForm
+          onSubmit={handleLogin}
+          notice={notice}
+          onSwitchToRegister={() => {
+            setNotice('');
+            setShowRegister(true);
+          }}
+        />
+      )}
+    </div>
   );
 }
 

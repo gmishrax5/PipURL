@@ -9,6 +9,20 @@ import UrlForm from './UrlForm';
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
 const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health', 'ready']);
 
+function getShortHostPrefix(): string {
+  const rawBase = (import.meta.env.VITE_API_URL || 'http://localhost:8080').trim();
+  try {
+    return `${new URL(rawBase).host}/`;
+  } catch {
+    return 'pipurl/';
+  }
+}
+
+interface CreatedLinkState {
+  shortUrl: string;
+  sourceLength: number;
+}
+
 // Reusable URL shortener panel shared by HomePage and DashboardPage.
 // Only shows the custom slug input when the user is authenticated in Redux.
 function UrlShortener() {
@@ -18,10 +32,12 @@ function UrlShortener() {
   const createMutation = useCreateShortUrlMutation();
   const [url, setUrl] = useState('');
   const [slug, setSlug] = useState('');
-  const [shortUrl, setShortUrl] = useState('');
+  const [result, setResult] = useState<CreatedLinkState | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+
+  const slugPrefix = getShortHostPrefix();
 
   useEffect(() => {
     return () => {
@@ -44,7 +60,7 @@ function UrlShortener() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setShortUrl('');
+    setResult(null);
     setCopied(false);
 
     let parsedUrl: URL;
@@ -74,7 +90,7 @@ function UrlShortener() {
       const created = await createMutation.mutateAsync(
         trimmedSlug ? { url: parsedUrl.href, slug: trimmedSlug } : { url: parsedUrl.href }
       );
-      setShortUrl(created);
+      setResult({ shortUrl: created, sourceLength: parsedUrl.href.length });
       setUrl('');
       setSlug('');
       if (isAuthenticated && pathname !== '/dashboard') {
@@ -90,8 +106,9 @@ function UrlShortener() {
   }
 
   async function copyLink() {
+    if (!result) return;
     try {
-      await navigator.clipboard.writeText(shortUrl);
+      await navigator.clipboard.writeText(result.shortUrl);
       setCopied(true);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -109,12 +126,18 @@ function UrlShortener() {
         onUrlChange={handleUrlChange}
         showSlug={isAuthenticated}
         slug={slug}
+        slugPrefix={slugPrefix}
         onSlugChange={handleSlugChange}
         loading={createMutation.isPending}
         error={error}
         onSubmit={handleSubmit}
       />
-      <ShortUrlResult shortUrl={shortUrl} copied={copied} onCopy={() => void copyLink()} />
+      <ShortUrlResult
+        shortUrl={result?.shortUrl ?? ''}
+        sourceLength={result?.sourceLength}
+        copied={copied}
+        onCopy={() => void copyLink()}
+      />
     </>
   );
 }

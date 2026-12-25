@@ -3,12 +3,14 @@ import { authMeQueryOptions } from '../queries/auth.queries';
 import { login, logout, type AuthState } from '../store/authSlice';
 import type { RouterContext, User } from '../types';
 
-// Keep redirects limited to safe same-origin relative paths
-export function sanitizeRedirectPath(value: unknown): string | undefined {
-  if (typeof value !== 'string') {
-    return undefined;
+export type InternalRedirectTarget = '/' | '/dashboard';
+
+// Restrict redirects strictly to known internal routes to prevent open redirects and full reloads
+export function sanitizeRedirectPath(value: unknown): InternalRedirectTarget | undefined {
+  if (value === '/' || value === '/dashboard') {
+    return value;
   }
-  return value.startsWith('/') && !value.startsWith('//') ? value : undefined;
+  return undefined;
 }
 
 // Hydrate Redux auth state using TanStack Query's cached GET /api/auth/me query.
@@ -60,14 +62,10 @@ export async function redirectIfAuthenticated({
   search,
 }: {
   context: RouterContext;
-  search: { redirect?: string };
+  search: { redirect?: InternalRedirectTarget };
 }): Promise<void> {
   const auth = await ensureAuthSession(context);
   if (auth.isAuthenticated && auth.user) {
-    const target = sanitizeRedirectPath(search.redirect);
-    if (target) {
-      throw redirect({ href: target });
-    }
-    throw redirect({ to: '/' });
+    throw redirect({ to: sanitizeRedirectPath(search.redirect) ?? '/' });
   }
 }

@@ -18,11 +18,25 @@ void test('Express app handles security headers, health, auth guards, validation
     const address = server.address() as AddressInfo;
     const baseUrl = `http://127.0.0.1:${address.port}`;
 
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    assert.deepEqual(await rootRes.json(), {
+      service: 'PipURL API',
+      status: 'ok',
+      health: '/api/health',
+      ready: '/api/ready',
+    });
+
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     assert.deepEqual(await healthRes.json(), { status: 'ok' });
     // Helmet adds X-Content-Type-Options: nosniff
     assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+
+    const corsDeniedRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(corsDeniedRes.status, 403);
 
     const faviconRes = await fetch(`${baseUrl}/favicon.ico`);
     assert.equal(faviconRes.status, 204);

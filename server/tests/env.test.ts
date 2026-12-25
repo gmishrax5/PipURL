@@ -9,7 +9,7 @@ void test('parseEnv normalizes APP_URL, parses CORS origins, and accepts COOKIE_
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/pipurl?sslmode=require',
     APP_URL: 'https://pip.example.com',
     JWT_SECRET: 'a-strong-production-secret-at-least-32-chars',
-    CLIENT_URL: 'https://app.example.com, https://admin.example.com',
+    CLIENT_URL: 'https://app.example.com/, https://admin.example.com/',
     COOKIE_SAME_SITE: 'none',
   });
 

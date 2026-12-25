@@ -19,9 +19,24 @@ pool.on('error', (error: Error) => {
 // Typed Drizzle ORM client bound to our schema
 export const db = drizzle(pool, { schema });
 
-// Verify database connectivity (used at startup and by GET /api/ready)
+// Verify database connectivity (used by GET /api/ready and startup checks)
 export async function checkDatabaseConnection(): Promise<void> {
   await pool.query('SELECT 1');
+}
+
+// Retry initial startup connection briefly so Neon serverless cold wakes succeed smoothly
+export async function connectDatabaseWithRetry(attempts = 3, delayMs = 1500): Promise<void> {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await checkDatabaseConnection();
+      return;
+    } catch (error) {
+      if (attempt === attempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 
 // Gracefully close all pooled connections during shutdown

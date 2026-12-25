@@ -1,1 +1,81 @@
 @import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #070709;
+  --bg-elevated: #0d0d11;
+  --border-hairline: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --accent-volt: #c8ff2e;
+  --accent-volt-hover: #d8ff66;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+/* Keep browser autofill consistent with pure-black surfaces */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary);
+  -webkit-box-shadow: 0 0 0 1000px #000000 inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Subtle architectural grid layered strictly on pure #000000 black */
+.bg-obsidian-grid {
+  background-color: #000000;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.038) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.038) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Interactive cursor reveal etching on #000000 without adding background tint */
+.bg-obsidian-spotlight {
+  background-image:
+    linear-gradient(to right, rgba(200, 255, 46, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(200, 255, 46, 0.11) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 35%),
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.28) 45%,
+    transparent 100%
+  );
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-enter {
+  animation: panel-enter 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel-enter {
+    animation: none;
+  }
+}

@@ -1,5 +1,7 @@
-// Base backend API URL (set VITE_API_URL in .env to override the local default)
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+// Base backend API URL (normalized without trailing slashes; override via VITE_API_URL)
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080')
+  .trim()
+  .replace(/\/+$/, '');
 
 // Error subclass that preserves the HTTP status code from the backend response
 export class ApiError extends Error {
@@ -34,7 +36,15 @@ export async function apiRequest<T>(
     init.body = JSON.stringify(body);
   }
 
-  const res = await fetch(`${API_URL}${path}`, init);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new ApiError(
+      'Unable to reach the server. Check your connection or backend availability.',
+      0
+    );
+  }
 
   const contentType = res.headers.get('content-type') || '';
   const payload: unknown = contentType.includes('application/json')

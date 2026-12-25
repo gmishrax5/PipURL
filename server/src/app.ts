@@ -8,10 +8,12 @@ import { errorHandler, notFoundHandler } from './middleware/error.middleware.js'
 import authRoutes from './routes/auth.routes.js';
 import shortUrlRoutes from './routes/shortUrl.routes.js';
 import urlRoutes from './routes/url.routes.js';
+import { ForbiddenError } from './utils/errors.js';
 
 // Create and configure the Express application (kept separate from server.ts for clean testing)
 export function createApp(): Express {
   const app = express();
+  const allowedOrigins = new Set(env.corsOrigins);
 
   // Trust the first reverse proxy (Render, Railway, Nginx, ALB) so req.ip and Secure cookies work
   if (env.nodeEnv === 'production') {
@@ -28,10 +30,31 @@ export function createApp(): Express {
   // Allow the frontend client to send HttpOnly cookies and API requests
   app.use(
     cors({
-      origin: [...env.corsOrigins],
+      origin: (requestOrigin, callback) => {
+        if (!requestOrigin) {
+          callback(null, true);
+          return;
+        }
+        const normalizedOrigin = requestOrigin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.has(normalizedOrigin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new ForbiddenError('Origin not allowed by CORS.'));
+      },
       credentials: true,
     })
   );
+
+  // Root status endpoint so visiting the deployed backend domain shows clean status JSON
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      service: 'PipURL API',
+      status: 'ok',
+      health: '/api/health',
+      ready: '/api/ready',
+    });
+  });
 
   // Liveness check (process is up)
   app.get('/api/health', (_req, res) => {

@@ -1,10 +1,14 @@
 import { createRoute } from '@tanstack/react-router';
 import AuthPage from '../pages/AuthPage';
-import { redirectIfAuthenticated, sanitizeRedirectPath } from '../utils/authGuards';
+import {
+  redirectIfAuthenticated,
+  sanitizeRedirectPath,
+  type InternalRedirectTarget,
+} from '../utils/authGuards';
 import { rootRoute } from './root.route';
 
 export interface AuthSearchParams {
-  redirect?: string;
+  redirect?: InternalRedirectTarget;
 }
 
 // Auth route (/auth) that renders the Login / Register page.

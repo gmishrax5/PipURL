@@ -66,7 +66,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>) {
   const data = parsed.data;
   const parsedOrigins = data.CLIENT_URL
     ? data.CLIENT_URL.split(',')
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
         .filter(Boolean)
     : [];
 

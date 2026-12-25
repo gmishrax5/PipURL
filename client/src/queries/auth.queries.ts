@@ -27,6 +27,7 @@ export function useLoginMutation() {
       const user = data.user ?? null;
       dispatch(login(user));
       qc.setQueryData(authQueryKeys.me, user);
+      qc.removeQueries({ queryKey: urlQueryKeys.all });
     },
   });
 }
