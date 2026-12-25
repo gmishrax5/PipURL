@@ -7,11 +7,21 @@ export interface ShortUrlResultProps {
   onCopy: () => void;
 }
 
-// Displays the generated short link cleanly with compression savings, copy feedback, and open link.
+function extractShortCode(shortUrl: string): string {
+  try {
+    return new URL(shortUrl).pathname.replace(/^\/+/, '');
+  } catch {
+    const segments = shortUrl.split('/').filter(Boolean);
+    return segments.at(-1) ?? shortUrl;
+  }
+}
+
+// Displays the short link cleanly as "pipurl/<code>" while preserving the real href and copy target.
 function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResultProps) {
   // Render nothing until a short URL has been created
   if (!shortUrl) return null;
 
+  const shortCode = extractShortCode(shortUrl);
   const savedPercent =
     sourceLength && sourceLength > shortUrl.length
       ? Math.round(((sourceLength - shortUrl.length) / sourceLength) * 100)
@@ -41,10 +51,13 @@ function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResu
         <a
           className="font-mono min-w-0 truncate text-base font-semibold text-white transition hover:text-[#c8ff2e]"
           href={shortUrl}
+          title={shortUrl}
           target="_blank"
           rel="noreferrer"
         >
-          {shortUrl}
+          <span className="text-zinc-500">pipurl</span>
+          <span className="text-[#c8ff2e]">/</span>
+          <span>{shortCode}</span>
         </a>
 
         <div className="flex shrink-0 items-center gap-2">

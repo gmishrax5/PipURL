@@ -8,15 +8,7 @@ import UrlForm from './UrlForm';
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
 const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health', 'ready']);
-
-function getShortHostPrefix(): string {
-  const rawBase = (import.meta.env.VITE_API_URL || 'http://localhost:8080').trim();
-  try {
-    return `${new URL(rawBase).host}/`;
-  } catch {
-    return 'pipurl/';
-  }
-}
+const BRANDED_PREFIX = 'pipurl/';
 
 interface CreatedLinkState {
   shortUrl: string;
@@ -37,7 +29,7 @@ function UrlShortener() {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
-  const slugPrefix = getShortHostPrefix();
+  const slugPrefix = BRANDED_PREFIX;
 
   useEffect(() => {
     return () => {

@@ -36,6 +36,7 @@ function UsersUrls() {
   const filteredUrls = normalizedQuery
     ? urls.filter(
         (item) =>
+          `pipurl/${item.short_code}`.toLowerCase().includes(normalizedQuery) ||
           item.short_url.toLowerCase().includes(normalizedQuery) ||
           item.full_url.toLowerCase().includes(normalizedQuery) ||
           item.short_code.toLowerCase().includes(normalizedQuery)
@@ -210,15 +211,15 @@ function UsersUrls() {
                   <div className="flex flex-wrap items-center gap-2">
                     <a
                       href={item.short_url}
+                      title={item.short_url}
                       target="_blank"
                       rel="noreferrer"
                       className="font-mono truncate text-sm font-semibold text-white transition hover:text-[#c8ff2e]"
                     >
-                      {item.short_url}
+                      <span className="text-zinc-500">pipurl</span>
+                      <span className="text-[#c8ff2e]">/</span>
+                      <span>{item.short_code}</span>
                     </a>
-                    <span className="rounded-full border border-white/10 bg-black px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-                      /{item.short_code}
-                    </span>
                   </div>
 
                   <p className="mt-1 truncate text-xs text-zinc-400">{item.full_url}</p>
