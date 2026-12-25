@@ -4,9 +4,18 @@ import LoginForm from '../components/LoginForm';
 import RegisterForm from '../components/RegisterForm';
 import { useLoginMutation, useRegisterMutation } from '../queries/auth.queries';
 import type { LoginCredentials, RegisterPayload } from '../types';
+import { usePageSeo } from '../utils/seo';
 
 // Centered auth flow switching cleanly between sign-in and account creation.
 function AuthPage() {
+  usePageSeo({
+    title: 'Sign In — PipURL',
+    description:
+      'Sign in or create a PipURL account to claim custom slugs and view click telemetry.',
+    path: '/auth',
+    noIndex: true,
+  });
+
   const navigate = useNavigate();
   const router = useRouter();
   const { redirect: redirectTo } = useSearch({ from: '/auth' });

@@ -4,10 +4,18 @@ import UsersUrls from '../components/UsersUrls';
 import { useMyUrlsQuery } from '../queries/url.queries';
 import { selectAuthUser } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
+import { usePageSeo } from '../utils/seo';
 
 // Protected workspace (/dashboard):
 // frosted KPI summary row, unified custom-slug composer, and paginated links table.
 function DashboardPage() {
+  usePageSeo({
+    title: 'Dashboard — PipURL',
+    description: 'Create custom pipurl/ slugs and monitor real-time link click telemetry.',
+    path: '/dashboard',
+    noIndex: true,
+  });
+
   const user = useAppSelector(selectAuthUser);
   const { data } = useMyUrlsQuery(1);
 

@@ -1,8 +1,15 @@
 import { Link, type ErrorComponentProps } from '@tanstack/react-router';
 import { ArrowRightIcon } from '../components/Icons';
+import { usePageSeo } from '../utils/seo';
 
 // Shown automatically when visiting an unmatched route
 export function NotFoundFallback() {
+  usePageSeo({
+    title: 'Page Not Found — PipURL',
+    description: 'The requested PipURL page or short link route could not be found.',
+    noIndex: true,
+  });
+
   return (
     <div className="flex flex-1 items-center justify-center">
       <section className="animate-fade-rise glass-bevel w-full max-w-md rounded-2xl border border-white/12 bg-zinc-950/90 p-8 text-center">

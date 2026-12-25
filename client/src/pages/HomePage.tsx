@@ -3,6 +3,7 @@ import { ArrowRightIcon } from '../components/Icons';
 import UrlShortener from '../components/UrlShortener';
 import { selectAuthUser, selectIsAuthenticated } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
+import { usePageSeo } from '../utils/seo';
 
 const EXAMPLE_HANDLES = [
   { handle: 'pipurl/github', clicks: '890 clicks', highlight: true },
@@ -13,6 +14,13 @@ const EXAMPLE_HANDLES = [
 // Obsidian Studio landing page:
 // centered spotlight hero + frosted Link Composer + asymmetric product visualization bento.
 function HomePage() {
+  usePageSeo({
+    title: 'PipURL — Free URL Shortener with Custom Slugs & Analytics',
+    description:
+      'Shorten long URLs into clean pipurl/ links in milliseconds. Claim custom slugs, track real-time clicks, and manage links free — open source by gouravv.me.',
+    path: '/',
+  });
+
   const user = useAppSelector(selectAuthUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
 
