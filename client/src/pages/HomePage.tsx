@@ -22,7 +22,7 @@ function HomePage() {
       <section className="animate-fade-rise mx-auto flex w-full max-w-3xl flex-col items-center text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-xs text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#a3e635]" aria-hidden="true" />
-          <span>Fast 302 redirects · Built with Neon &amp; Express</span>
+          <span>Open-source link engine · Built for speed</span>
         </div>
 
         <h1 className="font-display mt-6 text-4xl font-semibold tracking-tight text-white sm:text-6xl sm:leading-[1.04]">
