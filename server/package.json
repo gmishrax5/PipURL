@@ -18,6 +18,9 @@
     "db:studio": "drizzle-kit studio"
   },
   "keywords": [],
+  "engines": {
+    "node": "^22"
+  },
   "type": "module",
   "dependencies": {
     "bcryptjs": "^3.0.3",
