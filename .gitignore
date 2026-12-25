@@ -1,20 +1,29 @@
 # Dependencies
 node_modules/
 
-# Environment variables
+# Environment variables (keep templates tracked)
 .env
 .env.*
 !.env.example
 
-# Build outputs & TypeScript caches
+# Build outputs, Vite & TypeScript/ESLint caches
 dist/
 dist-ssr/
+.vite/
 *.tsbuildinfo
+.eslintcache
+
+# Platform CLI artifacts (Vercel / Railway)
+.vercel/
+.railway/
 
 # Logs & test coverage
 logs/
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 coverage/
 
 # OS & editor files
