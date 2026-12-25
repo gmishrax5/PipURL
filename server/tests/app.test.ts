@@ -60,6 +60,15 @@ void test('Express app handles security headers, health, auth guards, validation
     });
     assert.equal(evilVercelRes.status, 403);
 
+    const localAltPortRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'http://localhost:5174' },
+    });
+    assert.equal(localAltPortRes.status, 200);
+    assert.equal(
+      localAltPortRes.headers.get('access-control-allow-origin'),
+      'http://localhost:5174'
+    );
+
     const faviconRes = await fetch(`${baseUrl}/favicon.ico`);
     assert.equal(faviconRes.status, 204);
 

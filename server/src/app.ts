@@ -10,6 +10,8 @@ import shortUrlRoutes from './routes/shortUrl.routes.js';
 import urlRoutes from './routes/url.routes.js';
 import { ForbiddenError } from './utils/errors.js';
 
+const LOCALHOST_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
 // Build project-scoped regexes for *.vercel.app origins (allows preview URLs for that exact project only)
 export function buildVercelPreviewMatchers(origins: readonly string[]): RegExp[] {
   const matchers: RegExp[] = [];
@@ -57,7 +59,10 @@ export function createApp(): Express {
           return;
         }
         const normalizedOrigin = requestOrigin.trim().replace(/\/+$/, '');
+        const isLocalDevOrigin =
+          env.nodeEnv !== 'production' && LOCALHOST_ORIGIN_REGEX.test(normalizedOrigin);
         if (
+          isLocalDevOrigin ||
           allowedOrigins.has(normalizedOrigin) ||
           vercelPreviewMatchers.some((pattern) => pattern.test(normalizedOrigin))
         ) {
