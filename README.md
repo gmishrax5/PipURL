@@ -1,27 +1,25 @@
 # PipURL
 
-PipURL is a full-stack URL shortener with a **React + Vite + Tailwind CSS + TanStack Router** client under `client/` and a strict **TypeScript + Express 5 + Mongoose 9 + Zod** API under `server/`. Users can shorten HTTP/HTTPS links anonymously or log in to manage authenticated links and access the protected dashboard.
+PipURL is a full-stack, 100% **TypeScript** URL shortener with a **React 19 + Vite 8 + Tailwind CSS v4 + TanStack Router + TanStack Query + Redux Toolkit** client under `client/` and a strict **TypeScript + Express 5 + Drizzle ORM + PostgreSQL (Neon) + Zod** API under `server/`. Users can shorten HTTP/HTTPS links anonymously or sign in to create custom slugs, view click counts, and manage links in a protected dashboard.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser[React + TanStack Router Client] -->|"POST /api/create/ (credentials: include)"| App[Express App]
+    Browser["React + TypeScript Client"] -->|"POST /api/create/ (credentials: include)"| App["Express 5 App (Helmet + Rate Limit + CORS)"]
     Browser -->|"POST /api/auth/* & GET /api/auth/me"| App
+    Browser -->|"GET /api/urls & DELETE /api/urls/:id"| App
     App --> AuthRoutes["/api/auth routes"]
     App --> CreateRoutes["/api/create routes"]
-    App -->|"GET /:id"| RedirectCtrl[shortUrl.controller]
-    AuthRoutes --> Validate[Zod validateBody]
-    Validate --> AuthCtrl[auth.controller]
-    AuthCtrl --> AuthSvc[auth.service]
-    CreateRoutes --> OptAuth[optionalAuthMiddleware]
-    OptAuth --> Validate
-    Validate --> ShortCtrl[shortUrl.controller]
-    ShortCtrl --> ShortSvc[shortUrl.service]
+    App --> UrlRoutes["/api/urls routes"]
+    App -->|"GET /:id"| RedirectCtrl["shortUrl.controller"]
+    AuthRoutes --> AuthLimit["authRateLimiter"] --> Validate["Zod validateBody"] --> AuthCtrl["auth.controller"] --> AuthSvc["auth.service"]
+    CreateRoutes --> CreateLimit["createUrlRateLimiter"] --> OptAuth["optionalAuthMiddleware"] --> Validate --> ShortCtrl["shortUrl.controller"] --> ShortSvc["shortUrl.service"]
+    UrlRoutes --> ReqAuth["requireAuthMiddleware"] --> ShortCtrl
     RedirectCtrl --> ShortSvc
-    AuthSvc --> Models[(Mongoose Models / MongoDB)]
-    ShortSvc --> Models
-    App --> Err[Central errorHandler]
+    AuthSvc --> Drizzle[("Drizzle ORM / PostgreSQL (Neon)")]
+    ShortSvc --> Drizzle
+    App --> Err["Central errorHandler"]
 ```
 
 ## Project Structure
@@ -30,69 +28,92 @@ flowchart LR
 PipURL/
 ├── .gitignore
 ├── README.md
+├── PROJECT_ARCHITECTURE.md
 ├── client/
+│   ├── .env.example
+│   ├── .prettierrc
+│   ├── eslint.config.mjs             # Native ESM ESLint config for TS/TSX
 │   ├── index.html
 │   ├── package.json
-│   ├── vite.config.js
+│   ├── tsconfig.json                 # Strict React + Vite bundler TypeScript config
+│   ├── vercel.json                   # SPA rewrite rule for Vercel deployment
+│   ├── vite.config.ts
 │   └── src/
-│       ├── main.jsx                  # TanStack Router setup (defaultPreload, fallbacks)
-│       ├── RootLayout.jsx            # Shared flex layout (<Navbar /> + <Outlet />)
+│       ├── main.tsx                  # Redux + TanStack Query + TanStack Router setup
+│       ├── RootLayout.tsx            # Shared flex layout (<Navbar /> + <Outlet />)
+│       ├── vite-env.d.ts
+│       ├── types/index.ts            # Shared API, model (UUID id), and router context types
+│       ├── store/
+│       │   ├── authSlice.ts          # Global auth session state (user, isAuthenticated, initialized)
+│       │   ├── hooks.ts              # Typed useAppDispatch & useAppSelector
+│       │   └── store.ts              # configureStore (DevTools in dev only)
 │       ├── api/
-│       │   ├── apiClient.js          # Shared fetch wrapper with credentials & error handling
-│       │   ├── shortUrlApi.js        # createShortUrl()
-│       │   └── user.api.js           # loginUser, registerUser, logoutUser, cached getCurrentUser
+│       │   ├── apiClient.ts          # Typed fetch wrapper (credentials: include, ApiError)
+│       │   ├── queryClient.ts        # Shared TanStack QueryClient
+│       │   ├── shortUrlApi.ts        # createShortUrl, getMyShortUrls, deleteShortUrl
+│       │   └── user.api.ts           # loginUser, registerUser, logoutUser, getCurrentUser
+│       ├── queries/
+│       │   ├── auth.queries.ts       # authQueryKeys, authMeQueryOptions, auth mutations
+│       │   └── url.queries.ts        # urlQueryKeys, myUrlsQueryOptions, URL mutations
+│       ├── utils/
+│       │   └── authGuards.ts         # sanitizeRedirectPath, ensureAuthSession, checkAuth, redirectIfAuthenticated
 │       ├── components/
-│       │   ├── FormField.jsx         # Shared labeled input primitive
-│       │   ├── LoginForm.jsx
-│       │   ├── Navbar.jsx            # Dynamic Login / Dashboard / Logout navigation
-│       │   ├── RegisterForm.jsx
-│       │   ├── ShortUrlResult.jsx
-│       │   └── UrlForm.jsx
+│       │   ├── FormField.tsx         # Shared labeled input component
+│       │   ├── LoginForm.tsx
+│       │   ├── Navbar.tsx            # Dynamic Login / Dashboard / Logout navigation
+│       │   ├── RegisterForm.tsx
+│       │   ├── ShortUrlResult.tsx
+│       │   ├── UrlForm.tsx           # Optional custom slug input (logged-in users only)
+│       │   ├── UrlShortener.tsx      # Shared shortener panel
+│       │   └── UsersUrls.tsx         # Authenticated user's URL list (Copy & Delete)
 │       ├── pages/
-│       │   ├── AuthPage.jsx          # Switches between Login and Register
-│       │   ├── DashboardPage.jsx     # Protected dashboard view
-│       │   └── HomePage.jsx          # URL shortener form & clipboard copy
+│       │   ├── AuthPage.tsx          # Switches between Login and Register
+│       │   ├── DashboardPage.tsx     # Protected dashboard view
+│       │   └── HomePage.tsx          # Public/authenticated URL shortener
 │       └── routing/
-│           ├── auth.route.js         # /auth (guest redirect when already logged in)
-│           ├── dashboard.js          # /dashboard (auth guard via beforeLoad)
-│           ├── fallbacks.jsx         # 404 NotFoundFallback & ErrorFallback
-│           ├── homepage.js           # /
-│           ├── routeTree.js          # Combined route tree
-│           └── routing.js            # rootRoute loading session user via /api/auth/me
+│           ├── root.route.ts         # Root route hydrating session via /api/auth/me
+│           ├── auth.route.ts         # /auth (guest redirect + safe ?redirect validation)
+│           ├── home.route.ts         # /
+│           ├── dashboard.route.ts    # /dashboard (checkAuth guard + loader preloading)
+│           ├── fallbacks.tsx         # 404 NotFoundFallback & ErrorFallback
+│           └── routeTree.ts          # Combined typed route tree
 └── server/
-    ├── eslint.config.mjs
+    ├── .env.example
+    ├── drizzle.config.ts             # Drizzle Kit PostgreSQL configuration
+    ├── eslint.config.mjs             # Native ESM ESLint config for TypeScript
     ├── package.json
-    ├── tsconfig.json
+    ├── tsconfig.json                 # Strict NodeNext ESM config -> dist/
     ├── src/
-    │   ├── app.ts                    # Express app factory (CORS, routes, 404, errorHandler)
-    │   ├── server.ts                 # Database connection & HTTP server bootstrap
+    │   ├── app.ts                    # Express app factory (trust proxy, helmet, CORS, probes, routes)
+    │   ├── server.ts                 # DB readiness check, HTTP listen & graceful shutdown
     │   ├── config/
-    │   │   ├── db.ts                 # Mongoose connection helper
     │   │   └── env.ts                # Zod env validation & cookie configuration
+    │   ├── db/
+    │   │   ├── index.ts              # pg.Pool, Drizzle client, checkDatabaseConnection, closeDatabase
+    │   │   └── schema.ts             # users & short_urls tables (UUID PKs + composite index)
     │   ├── controllers/
     │   │   ├── auth.controller.ts
     │   │   └── shortUrl.controller.ts
     │   ├── middleware/
-    │   │   ├── auth.middleware.ts    # optionalAuthMiddleware & requireAuthMiddleware
-    │   │   ├── error.middleware.ts   # Centralized error & 404 handlers
-    │   │   └── validate.middleware.ts# Zod request body validation
-    │   ├── models/
-    │   │   ├── shortUrl.model.ts
-    │   │   └── user.model.ts         # bcryptjs (cost 12), select: false, toJSON stripping
+    │   │   ├── auth.middleware.ts    # clearAuthCookie, optionalAuthMiddleware, requireAuthMiddleware
+    │   │   ├── error.middleware.ts   # Centralized error & 404 handlers (incl. PG error codes)
+    │   │   ├── rateLimit.middleware.ts # authRateLimiter & createUrlRateLimiter
+    │   │   └── validate.middleware.ts  # Zod request body validation
     │   ├── routes/
     │   │   ├── auth.routes.ts
-    │   │   └── shortUrl.routes.ts
+    │   │   ├── shortUrl.routes.ts
+    │   │   └── url.routes.ts
     │   ├── service/
-    │   │   ├── auth.service.ts       # Register, login, timing-safe comparison, round upgrades
-    │   │   └── shortUrl.service.ts   # Code generation, collision retries, click tracking
+    │   │   ├── auth.service.ts       # Register, login, timing-safe dummy hash, legacy round upgrade
+    │   │   └── shortUrl.service.ts   # Code generation, collision retries, paginated listing, ownership delete
     │   ├── types/
-    │   │   └── express.d.ts          # Express Request augmentation (req.user)
+    │   │   └── express.d.ts          # Express Request augmentation (req.user with UUID id)
     │   ├── utils/
-    │   │   ├── errors.ts             # Custom HTTP AppError subclasses
+    │   │   ├── errors.ts             # Custom HTTP AppError subclasses & PG error helpers
     │   │   └── helper.ts             # NanoID code generator & JWT helpers
     │   └── validators/
     │       ├── auth.validator.ts     # Email normalization & 72-byte bcrypt check
-    │       └── shortUrl.validator.ts # HTTP/HTTPS URL & custom slug validation
+    │       └── shortUrl.validator.ts # HTTP/HTTPS URL, slug, UUID param & pagination validation
     └── tests/
         ├── app.test.ts
         ├── env.test.ts
@@ -104,52 +125,61 @@ PipURL/
 
 | Path | Page | Behavior |
 | --- | --- | --- |
-| `/` | `HomePage` | Public URL shortener form (`POST /api/create/`). Attaches `user` if signed in. |
-| `/auth` | `AuthPage` | Login / Register toggle. Registering returns to Login with a confirmation notice; signing in stores an `HttpOnly` cookie and redirects to `?redirect` or `/`. Logged-in users are redirected away automatically. |
-| `/dashboard` | `DashboardPage` | Protected by `beforeLoad`. Unauthenticated visitors are redirected to `/auth?redirect=/dashboard`. |
+| `/` | `HomePage` | Public URL shortener (`POST /api/create/`). Signed-in users also see the custom slug field and redirect to `/dashboard` after shortening. |
+| `/auth` | `AuthPage` | Login / Register toggle. Registering returns to Login with a notice; signing in stores an `HttpOnly` cookie and redirects to `?redirect` or `/`. Logged-in users are redirected away automatically. |
+| `/dashboard` | `DashboardPage` | Protected by `beforeLoad` (`checkAuth`). Unauthenticated visitors redirect to `/auth?redirect=/dashboard`. Preloads the user's links via TanStack Query. |
 
-`Navbar` adapts dynamically using session context from `rootRoute`:
+`Navbar` adapts dynamically using Redux auth state:
 - Logged out: shows **Login**.
 - Logged in on `/`: shows user's name, **Dashboard**, and **Logout**.
 - Logged in on `/dashboard`: shows user's name and **Logout**.
 
 ## API Reference
 
-| Method & Path | Auth | Body / Params | Response |
+| Method & Path | Auth | Body / Query | Response |
 | --- | --- | --- | --- |
-| `GET /api/health` | Public | — | `200 { "status": "ok" }` |
-| `POST /api/auth/register` | Public | `{ name, email, password }` | `201 { "success": true, "message": "..." }` |
-| `POST /api/auth/login` | Public | `{ email, password }` | `200 { "success": true, "message": "..." }` + sets `HttpOnly` `accessToken` cookie |
+| `GET /api/health` | Public | — | `200 { "status": "ok" }` (liveness probe) |
+| `GET /api/ready` | Public | — | `200 { "status": "ready", "db": "connected" }` or `503` (DB readiness probe) |
+| `POST /api/auth/register` | Public (rate-limited) | `{ name, email, password }` | `201 { "success": true, "message": "..." }` |
+| `POST /api/auth/login` | Public (rate-limited) | `{ email, password }` | `200 { "success": true, "message": "...", "user": { id, name, email } }` + sets `HttpOnly` `accessToken` cookie |
 | `POST /api/auth/logout` | Public | — | `200 { "success": true, "message": "..." }` + clears `accessToken` cookie |
-| `GET /api/auth/me` | Required | Cookie `accessToken` | `200 { "success": true, "user": { _id, name, email } }` or `401` |
-| `POST /api/create/` | Optional | `{ url, slug? }` | `201 { "shortUrl": "http://localhost:8080/<code>" }` |
+| `GET /api/auth/me` | Required | Cookie `accessToken` | `200 { "success": true, "user": { id, name, email } }` or `401` |
+| `POST /api/create/` | Optional (rate-limited) | `{ url, slug? }` | `201 { "shortUrl": "http://localhost:8080/<code>" }` (`slug` requires login) |
+| `GET /api/urls` | Required | `?page=1&limit=50` | `200 { "success": true, "urls": [...], "pagination": { page, limit, total, totalPages } }` |
+| `DELETE /api/urls/:id` | Required + Owner | `:id` UUID | `200 { "success": true, "message": "..." }` (`400`, `403`, or `404` on error) |
 | `GET /:id` | Public | `:id` short code | `302` redirect to `full_url` (atomically increments `clicks`) or `404` |
 
 ## Setup & Running Locally
 
 ### Prerequisites
 - **Node.js** `22+` and **npm**
-- Running **MongoDB** instance
+- **PostgreSQL** database (e.g., [Neon](https://neon.tech))
 
 ### 1. Configure Server Environment (`server/.env`)
 
+Copy `server/.env.example` to `server/.env` and fill in your values:
+
 ```dotenv
-MONGO_URI=mongodb://localhost:27017/PipURL
+NODE_ENV=development
+PORT=8080
+DATABASE_URL=postgresql://USER:PASSWORD@HOST-pooler.region.aws.neon.tech/neondb?sslmode=require
+# Optional direct connection string for drizzle-kit migrations:
+# DIRECT_URL=postgresql://USER:PASSWORD@HOST.region.aws.neon.tech/neondb?sslmode=require
 APP_URL=http://localhost:8080/
-JWT_SECRET=your-secret-at-least-32-chars-in-production
-# Optional:
-# PORT=8080
-# JWT_EXPIRES_IN=7d
-# CLIENT_URL=http://localhost:5173,http://127.0.0.1:5173
+CLIENT_URL=http://localhost:5173,http://127.0.0.1:5173
+JWT_SECRET=replace-with-a-strong-random-secret-at-least-32-chars
+JWT_EXPIRES_IN=7d
+COOKIE_SAME_SITE=lax
 ```
 
-> **Note:** When `NODE_ENV=production`, `JWT_SECRET` must be at least 32 characters. `APP_URL` must use `http://` or `https://`.
+> **Note:** In `production`, `JWT_SECRET` must be at least 32 characters, `APP_URL` must use `http://` or `https://`, and `COOKIE_SAME_SITE=none` requires `NODE_ENV=production` over HTTPS.
 
-### 2. Start Backend (`server/`)
+### 2. Push Schema & Start Backend (`server/`)
 
 ```sh
 cd server
 npm install
+npm run db:push
 npm run dev
 ```
 
@@ -160,9 +190,15 @@ npm run build
 npm start
 ```
 
-### 3. Start Frontend (`client/`)
+Database scripts:
+- `npm run db:push` — Push `src/db/schema.ts` directly to PostgreSQL
+- `npm run db:generate` — Generate SQL migration files into `drizzle/`
+- `npm run db:migrate` — Apply generated migrations
+- `npm run db:studio` — Open Drizzle Studio
 
-In a separate terminal:
+### 3. Configure & Start Frontend (`client/`)
+
+Copy `client/.env.example` to `client/.env` if your API runs at a different URL, then start Vite:
 
 ```sh
 cd client
@@ -170,7 +206,13 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser (matching `http://localhost:8080` so `HttpOnly` auth cookies work properly). To point the client at a different API host, set `VITE_API_URL` in `client/.env`.
+Open `http://localhost:5173` in your browser (matching `CLIENT_URL` so `HttpOnly` auth cookies work properly).
+
+## Deployment Checklist
+
+- **Database (Neon PostgreSQL):** Use the pooled connection string for `DATABASE_URL` and optionally the unpooled host for `DIRECT_URL` when running migrations.
+- **Backend (Render / Railway / Fly.io):** Set root directory to `PipURL/server`, build command `npm install && npm run build`, start command `npm start`, health check path `/api/ready`, and set `NODE_ENV=production`, `DATABASE_URL`, `APP_URL`, `CLIENT_URL`, a 32+ char `JWT_SECRET`, and `COOKIE_SAME_SITE` (`lax` for same root domain, `none` for cross-domain HTTPS).
+- **Frontend (Vercel / Cloudflare Pages):** Set root directory to `PipURL/client`, build command `npm run build`, output directory `dist`, and `VITE_API_URL` to your deployed backend URL. `vercel.json` handles SPA route rewrites for `/auth` and `/dashboard`.
 
 ## Verification Scripts
 
@@ -182,5 +224,7 @@ Open `http://localhost:5173` in your browser (matching `http://localhost:8080` s
 - `npm run build` — Clean `dist/` and compile TypeScript to JavaScript
 
 ### Client (`cd client`)
-- `npm run lint` — Run ESLint
-- `npm run build` — Build production bundle with Vite
+- `npm run typecheck` — Run `tsc --noEmit`
+- `npm run lint` — Run ESLint (`typescript-eslint` + React Hooks rules)
+- `npm run format:check` — Verify Prettier formatting
+- `npm run build` — Type-check and build production bundle with Vite

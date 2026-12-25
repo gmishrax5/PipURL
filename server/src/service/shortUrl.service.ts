@@ -1,56 +1,59 @@
-import mongoose, { type Types } from 'mongoose';
-import ShortUrl, { type IShortUrl } from '../models/shortUrl.model.js';
+import { count, desc, eq, sql } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { shortUrls } from '../db/schema.js';
 import {
   AppError,
-  BadRequestError,
   ConflictError,
   ForbiddenError,
-  isDuplicateKeyError,
+  isUniqueViolation,
   NotFoundError,
 } from '../utils/errors.js';
 import { generateShortCode } from '../utils/helper.js';
 
 const MAX_CODE_GENERATION_ATTEMPTS = 5;
 
-export interface UserShortUrlItem {
-  readonly _id: Types.ObjectId;
-  readonly full_url: string;
-  readonly short_url: string;
+export interface UserShortUrlRecord {
+  readonly id: string;
+  readonly fullUrl: string;
+  readonly shortCode: string;
   readonly clicks: number;
-  readonly createdAt?: Date;
+  readonly createdAt: Date;
 }
 
-// Save a single shortUrl document in MongoDB
-async function insertShortUrl(
-  shortCode: string,
-  longUrl: string,
-  userId?: Types.ObjectId | null
-): Promise<void> {
-  const newUrl = new ShortUrl({
-    full_url: longUrl,
-    short_url: shortCode,
-    ...(userId ? { user: userId } : {}),
-  });
-  await newUrl.save();
+export interface PaginatedShortUrls {
+  readonly items: UserShortUrlRecord[];
+  readonly total: number;
+  readonly page: number;
+  readonly limit: number;
+  readonly totalPages: number;
 }
 
 // Generate a unique random short code (retrying on rare collisions) or save a custom slug
 export async function createShortUrl(
-  url: string,
-  userId?: Types.ObjectId | null,
+  fullUrl: string,
+  userId?: string | null,
   slug?: string
 ): Promise<string> {
   if (slug) {
-    const existing = await ShortUrl.findOne({ short_url: slug }).select('_id').lean();
+    const [existing] = await db
+      .select({ id: shortUrls.id })
+      .from(shortUrls)
+      .where(eq(shortUrls.shortCode, slug))
+      .limit(1);
+
     if (existing) {
       throw new ConflictError('Custom slug already exists.');
     }
 
     try {
-      await insertShortUrl(slug, url, userId);
+      await db.insert(shortUrls).values({
+        fullUrl,
+        shortCode: slug,
+        userId: userId ?? null,
+      });
       return slug;
     } catch (error: unknown) {
-      if (isDuplicateKeyError(error)) {
+      if (isUniqueViolation(error)) {
         throw new ConflictError('Custom slug already exists.');
       }
       throw error;
@@ -60,10 +63,14 @@ export async function createShortUrl(
   for (let attempt = 0; attempt < MAX_CODE_GENERATION_ATTEMPTS; attempt++) {
     const shortCode = generateShortCode();
     try {
-      await insertShortUrl(shortCode, url, userId);
+      await db.insert(shortUrls).values({
+        fullUrl,
+        shortCode,
+        userId: userId ?? null,
+      });
       return shortCode;
     } catch (error: unknown) {
-      if (isDuplicateKeyError(error)) {
+      if (isUniqueViolation(error)) {
         continue;
       }
       throw error;
@@ -73,13 +80,16 @@ export async function createShortUrl(
   throw new AppError('Could not generate a unique short URL. Please try again.', 500);
 }
 
-// Look up the destination URL for a short code and atomically increment its click counter
+// Atomically increment clicks and return the destination URL for redirect
 export async function getDestinationUrl(shortCode: string): Promise<string> {
-  const record = await ShortUrl.findOneAndUpdate(
-    { short_url: shortCode },
-    { $inc: { clicks: 1 } },
-    { returnDocument: 'after', projection: { full_url: 1 } }
-  ).lean<Pick<IShortUrl, 'full_url'>>();
+  const [record] = await db
+    .update(shortUrls)
+    .set({
+      clicks: sql`${shortUrls.clicks} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(shortUrls.shortCode, shortCode))
+    .returning({ fullUrl: shortUrls.fullUrl });
 
   if (!record) {
     throw new NotFoundError('Short URL not found.');
@@ -87,7 +97,7 @@ export async function getDestinationUrl(shortCode: string): Promise<string> {
 
   // Defense-in-depth: ensure stored redirect targets always use http or https
   try {
-    const parsed = new URL(record.full_url);
+    const parsed = new URL(record.fullUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new NotFoundError('Short URL not found.');
     }
@@ -95,31 +105,55 @@ export async function getDestinationUrl(shortCode: string): Promise<string> {
     throw new NotFoundError('Short URL not found.');
   }
 
-  return record.full_url;
+  return record.fullUrl;
 }
 
-// Fetch all short URLs owned by the authenticated user (newest first)
-export async function listUserShortUrls(userId: Types.ObjectId): Promise<UserShortUrlItem[]> {
-  return ShortUrl.find({ user: userId })
-    .select('_id full_url short_url clicks createdAt')
-    .sort({ createdAt: -1 })
-    .lean<UserShortUrlItem[]>();
+// Fetch paginated short URLs owned by the authenticated user (newest first)
+export async function listUserShortUrls(
+  userId: string,
+  page: number,
+  limit: number
+): Promise<PaginatedShortUrls> {
+  const offset = (page - 1) * limit;
+
+  const [items, countRows] = await Promise.all([
+    db
+      .select({
+        id: shortUrls.id,
+        fullUrl: shortUrls.fullUrl,
+        shortCode: shortUrls.shortCode,
+        clicks: shortUrls.clicks,
+        createdAt: shortUrls.createdAt,
+      })
+      .from(shortUrls)
+      .where(eq(shortUrls.userId, userId))
+      .orderBy(desc(shortUrls.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ total: count() }).from(shortUrls).where(eq(shortUrls.userId, userId)),
+  ]);
+
+  const total = Number(countRows[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  return { items, total, page, limit, totalPages };
 }
 
 // Delete a short URL only if it belongs to the authenticated user (403 otherwise)
-export async function deleteUserShortUrl(urlId: string, userId: Types.ObjectId): Promise<void> {
-  if (!mongoose.isValidObjectId(urlId)) {
-    throw new BadRequestError('Invalid URL id.');
-  }
+export async function deleteUserShortUrl(urlId: string, userId: string): Promise<void> {
+  const [record] = await db
+    .select({ id: shortUrls.id, userId: shortUrls.userId })
+    .from(shortUrls)
+    .where(eq(shortUrls.id, urlId))
+    .limit(1);
 
-  const record = await ShortUrl.findById(urlId).select('_id user');
   if (!record) {
     throw new NotFoundError('Short URL not found.');
   }
 
-  if (!record.user || !record.user.equals(userId)) {
+  if (!record.userId || record.userId !== userId) {
     throw new ForbiddenError('You do not have permission to delete this short URL.');
   }
 
-  await record.deleteOne();
+  await db.delete(shortUrls).where(eq(shortUrls.id, urlId));
 }

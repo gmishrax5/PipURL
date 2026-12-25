@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import LoginForm from '../components/LoginForm';
+import RegisterForm from '../components/RegisterForm';
+import { useLoginMutation, useRegisterMutation } from '../queries/auth.queries';
+import type { LoginCredentials, RegisterPayload } from '../types';
+
+// Authentication page that switches between Login and Register forms.
+// Uses TanStack Query mutations (which keep Redux and Query cache synchronized).
+function AuthPage() {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const { redirect: redirectTo } = useSearch({ from: '/auth' });
+  const loginMutation = useLoginMutation();
+  const registerMutation = useRegisterMutation();
+  const [showRegister, setShowRegister] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  // Validate credentials via mutation, sync router context, and redirect
+  async function handleLogin(credentials: LoginCredentials) {
+    setNotice('');
+    await loginMutation.mutateAsync(credentials);
+    await router.invalidate();
+    if (router.state.location.pathname === '/auth') {
+      if (redirectTo) {
+        await navigate({ href: redirectTo });
+      } else {
+        await navigate({ to: '/' });
+      }
+    }
+  }
+
+  // Register a new account via mutation, then switch back to Login with a notice
+  async function handleRegister(details: RegisterPayload) {
+    await registerMutation.mutateAsync(details);
+    setNotice('Account created! Please log in to continue.');
+    setShowRegister(false);
+  }
+
+  return showRegister ? (
+    <RegisterForm
+      onSubmit={handleRegister}
+      onSwitchToLogin={() => {
+        setNotice('');
+        setShowRegister(false);
+      }}
+    />
+  ) : (
+    <LoginForm
+      onSubmit={handleLogin}
+      notice={notice}
+      onSwitchToRegister={() => {
+        setNotice('');
+        setShowRegister(true);
+      }}
+    />
+  );
+}
+
+export default AuthPage;

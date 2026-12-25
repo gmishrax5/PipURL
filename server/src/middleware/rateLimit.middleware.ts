@@ -1,0 +1,25 @@
+import { rateLimit } from 'express-rate-limit';
+
+// Rate limit login/register attempts per IP to deter brute-force and signup spam
+export const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many authentication attempts. Please try again later.',
+  },
+});
+
+// Rate limit short URL creation per IP to prevent abuse
+export const createUrlRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many short URL requests. Please try again later.',
+  },
+});

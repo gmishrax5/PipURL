@@ -8,12 +8,21 @@ dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 const DEFAULT_CORS_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
+const postgresUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value.startsWith('postgres://') || value.startsWith('postgresql://'),
+    'Must be a valid PostgreSQL connection string (postgres:// or postgresql://)'
+  );
+
 // Validate environment variables at startup so misconfiguration fails fast
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(8080),
-    MONGO_URI: z.string().trim().min(1, 'MONGO_URI is required'),
+    DATABASE_URL: postgresUrlSchema,
+    DIRECT_URL: postgresUrlSchema.optional(),
     APP_URL: z
       .url({ protocol: /^https?$/, error: 'APP_URL must be a valid http:// or https:// URL' })
       .transform((value) => (value.endsWith('/') ? value : `${value}/`)),
@@ -24,13 +33,26 @@ const envSchema = z
       .regex(/^\d+[smhd]?$/, 'JWT_EXPIRES_IN must be a duration like 7d, 24h, or 3600')
       .default('7d'),
     CLIENT_URL: z.string().optional(),
+    COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
   })
-  .refine((data) => data.NODE_ENV !== 'production' || data.JWT_SECRET.length >= 32, {
-    path: ['JWT_SECRET'],
-    message: 'JWT_SECRET must be at least 32 characters in production',
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be at least 32 characters in production',
+      });
+    }
+    if (data.COOKIE_SAME_SITE === 'none' && data.NODE_ENV !== 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COOKIE_SAME_SITE'],
+        message: 'COOKIE_SAME_SITE=none requires NODE_ENV=production (HTTPS Secure cookies)',
+      });
+    }
   });
 
-// Parse and normalize raw env vars into a clean config object
+// Parse and normalize raw env vars into a clean typed config object
 export function parseEnv(rawEnv: Record<string, string | undefined>) {
   const parsed = envSchema.safeParse(rawEnv);
 
@@ -51,11 +73,13 @@ export function parseEnv(rawEnv: Record<string, string | undefined>) {
   return {
     nodeEnv: data.NODE_ENV,
     port: data.PORT,
-    mongoUri: data.MONGO_URI,
+    databaseUrl: data.DATABASE_URL,
+    directUrl: data.DIRECT_URL,
     appUrl: data.APP_URL,
     jwtSecret: data.JWT_SECRET,
     jwtExpiresIn: data.JWT_EXPIRES_IN,
     corsOrigins: parsedOrigins.length > 0 ? parsedOrigins : DEFAULT_CORS_ORIGINS,
+    cookieSameSite: data.COOKIE_SAME_SITE,
   };
 }
 
@@ -63,11 +87,11 @@ export const env = parseEnv(process.env);
 
 export const AUTH_COOKIE_NAME = 'accessToken';
 
-// Cookie settings used when storing the JWT token after login or registration
+// Cookie settings used when storing the JWT token after login
 export const cookiesOptions: CookieOptions = {
   httpOnly: true,
   secure: env.nodeEnv === 'production',
-  sameSite: 'lax',
+  sameSite: env.cookieSameSite,
   path: '/',
   maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days
 };

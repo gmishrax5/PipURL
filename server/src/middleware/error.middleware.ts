@@ -1,7 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
-import mongoose from 'mongoose';
 import { ZodError } from 'zod';
-import { AppError, isDuplicateKeyError, NotFoundError } from '../utils/errors.js';
+import { AppError, isInvalidUuidError, isUniqueViolation, NotFoundError } from '../utils/errors.js';
 
 // Send a consistent JSON error response
 function sendError(res: Response, statusCode: number, message: string): void {
@@ -34,12 +33,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  if (err instanceof mongoose.Error.ValidationError || err instanceof mongoose.Error.CastError) {
-    sendError(res, 400, err.message);
+  if (isInvalidUuidError(err)) {
+    sendError(res, 400, 'Invalid resource identifier.');
     return;
   }
 
-  if (isDuplicateKeyError(err)) {
+  if (isUniqueViolation(err)) {
     sendError(res, 409, 'Resource already exists.');
     return;
   }

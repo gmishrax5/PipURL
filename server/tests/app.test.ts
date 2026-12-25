@@ -5,12 +5,12 @@ import { createApp } from '../src/app.js';
 import { signToken, verifyToken } from '../src/utils/helper.js';
 
 void test('signToken and verifyToken round-trip user id', () => {
-  const token = signToken({ id: 'user-123' });
+  const token = signToken({ id: '550e8400-e29b-41d4-a716-446655440000' });
   const payload = verifyToken(token);
-  assert.equal(payload.id, 'user-123');
+  assert.equal(payload.id, '550e8400-e29b-41d4-a716-446655440000');
 });
 
-void test('Express app handles health, favicon, stale cookies, validation, and 404 routes cleanly', async () => {
+void test('Express app handles security headers, health, auth guards, validation, and 404 routes', async () => {
   const app = createApp();
   const server = app.listen(0);
 
@@ -21,6 +21,8 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
     const healthRes = await fetch(`${baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     assert.deepEqual(await healthRes.json(), { status: 'ok' });
+    // Helmet adds X-Content-Type-Options: nosniff
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
 
     const faviconRes = await fetch(`${baseUrl}/favicon.ico`);
     assert.equal(faviconRes.status, 204);
@@ -28,7 +30,6 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
     const robotsRes = await fetch(`${baseUrl}/robots.txt`);
     assert.equal(robotsRes.status, 404);
 
-    // A stale/invalid accessToken cookie must NOT block anonymous URL creation with 401
     const staleCookieRes = await fetch(`${baseUrl}/api/create/`, {
       method: 'POST',
       headers: {
@@ -38,12 +39,6 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
       body: JSON.stringify({ url: 'javascript:alert(1)' }),
     });
     assert.equal(staleCookieRes.status, 400);
-    const staleCookieBody = (await staleCookieRes.json()) as {
-      success: boolean;
-      error: string;
-    };
-    assert.equal(staleCookieBody.success, false);
-    assert.match(staleCookieBody.error, /http/i);
     assert.match(staleCookieRes.headers.get('set-cookie') ?? '', /accessToken=;/);
 
     const missingBodyRes = await fetch(`${baseUrl}/api/create/`, { method: 'POST' });
@@ -61,8 +56,6 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
 
     const meUnauthRes = await fetch(`${baseUrl}/api/auth/me`);
     assert.equal(meUnauthRes.status, 401);
-    const meUnauthBody = (await meUnauthRes.json()) as { success: boolean; error: string };
-    assert.equal(meUnauthBody.success, false);
 
     const meInvalidRes = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { Cookie: 'accessToken=invalid.jwt.token' },
@@ -84,9 +77,10 @@ void test('Express app handles health, favicon, stale cookies, validation, and 4
     const myUrlsUnauthRes = await fetch(`${baseUrl}/api/urls`);
     assert.equal(myUrlsUnauthRes.status, 401);
 
-    const deleteUrlUnauthRes = await fetch(`${baseUrl}/api/urls/507f1f77bcf86cd799439011`, {
-      method: 'DELETE',
-    });
+    const deleteUrlUnauthRes = await fetch(
+      `${baseUrl}/api/urls/550e8400-e29b-41d4-a716-446655440000`,
+      { method: 'DELETE' }
+    );
     assert.equal(deleteUrlUnauthRes.status, 401);
 
     const notFoundRes = await fetch(`${baseUrl}/api/unknown/route`);

@@ -1,38 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import bcrypt from 'bcryptjs';
-import User, { BCRYPT_SALT_ROUNDS } from '../src/models/user.model.js';
+import { BCRYPT_SALT_ROUNDS } from '../src/service/auth.service.js';
+import { getPgErrorCode, isInvalidUuidError, isUniqueViolation } from '../src/utils/errors.js';
 
-void test('User model excludes password by default and strips sensitive fields in JSON', () => {
-  const passwordPath = User.schema.path('password') as { options?: { select?: boolean } };
-  assert.equal(passwordPath.options?.select, false);
-
-  const user = new User({
-    name: 'Alice',
-    email: 'alice@example.com',
-    password: 'StrongPassword123!',
-  });
-
-  const serialized = user.toJSON() as unknown as Record<string, unknown>;
-  assert.equal(serialized.name, 'Alice');
-  assert.equal(serialized.email, 'alice@example.com');
-  assert.equal('password' in serialized, false);
-  assert.equal('__v' in serialized, false);
-});
-
-void test('User password hashing uses bcrypt with cost factor 12 and verifies correctly', async () => {
+void test('bcrypt hashing uses cost factor 12 and verifies passwords correctly', async () => {
   assert.equal(BCRYPT_SALT_ROUNDS, 12);
 
   const plainPassword = 'StrongPassword123!';
   const hashed = await bcrypt.hash(plainPassword, BCRYPT_SALT_ROUNDS);
   assert.equal(bcrypt.getRounds(hashed), BCRYPT_SALT_ROUNDS);
+  assert.equal(await bcrypt.compare(plainPassword, hashed), true);
+  assert.equal(await bcrypt.compare('WrongPassword123!', hashed), false);
+});
 
-  const user = new User({
-    name: 'Bob',
-    email: 'bob@example.com',
-    password: hashed,
-  });
+void test('PostgreSQL error helpers detect both raw pg errors and Drizzle wrapped errors', () => {
+  assert.equal(isUniqueViolation({ code: '23505' }), true);
+  assert.equal(isUniqueViolation({ cause: { code: '23505' } }), true);
+  assert.equal(isUniqueViolation({ code: '22P02' }), false);
 
-  assert.equal(await user.comparePassword(plainPassword), true);
-  assert.equal(await user.comparePassword('WrongPassword123!'), false);
+  assert.equal(isInvalidUuidError({ cause: { code: '22P02' } }), true);
+  assert.equal(getPgErrorCode({ message: 'other error' }), undefined);
 });

@@ -1,8 +1,6 @@
-import type { Types } from 'mongoose';
-
 // Shape of the logged-in user attached to req.user by auth middleware
 export interface AuthenticatedUser {
-  readonly _id: Types.ObjectId;
+  readonly id: string;
   readonly name: string;
   readonly email: string;
 }

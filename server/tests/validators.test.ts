@@ -3,7 +3,9 @@ import test from 'node:test';
 import { loginSchema, registerSchema } from '../src/validators/auth.validator.js';
 import {
   createShortUrlSchema,
+  paginationQuerySchema,
   shortCodeParamSchema,
+  urlIdParamSchema,
 } from '../src/validators/shortUrl.validator.js';
 
 void test('createShortUrlSchema accepts http/https URLs and optional valid slugs', () => {
@@ -16,7 +18,7 @@ void test('createShortUrlSchema accepts http/https URLs and optional valid slugs
   assert.equal(parsed.slug, 'my_slug-1');
 });
 
-void test('createShortUrlSchema treats empty/whitespace slug as undefined and rejects unsafe protocols', () => {
+void test('createShortUrlSchema treats empty/whitespace slug as undefined and rejects unsafe protocols or reserved slugs', () => {
   assert.equal(createShortUrlSchema.parse({ url: 'http://example.com', slug: '' }).slug, undefined);
   assert.equal(
     createShortUrlSchema.parse({ url: 'http://example.com', slug: '   ' }).slug,
@@ -28,15 +30,22 @@ void test('createShortUrlSchema treats empty/whitespace slug as undefined and re
   assert.throws(() =>
     createShortUrlSchema.parse({ url: 'https://example.com', slug: 'dashboard' })
   );
-  assert.throws(() =>
-    createShortUrlSchema.parse({ url: 'https://example.com', slug: 'dashboard' })
-  );
+  assert.throws(() => createShortUrlSchema.parse({ url: 'https://example.com', slug: 'ready' }));
 });
 
-void test('shortCodeParamSchema validates code characters', () => {
+void test('shortCodeParamSchema, urlIdParamSchema, and paginationQuerySchema validate inputs', () => {
   assert.equal(shortCodeParamSchema.parse({ id: 'Abc_123-' }).id, 'Abc_123-');
   assert.throws(() => shortCodeParamSchema.parse({ id: 'bad/slug' }));
   assert.throws(() => shortCodeParamSchema.parse({ id: 'robots.txt' }));
+
+  const validUuid = '550e8400-e29b-41d4-a716-446655440000';
+  assert.equal(urlIdParamSchema.parse({ id: validUuid }).id, validUuid);
+  assert.throws(() => urlIdParamSchema.parse({ id: 'not-a-uuid' }));
+
+  assert.deepEqual(paginationQuerySchema.parse({}), { page: 1, limit: 50 });
+  assert.deepEqual(paginationQuerySchema.parse({ page: '2', limit: '10' }), { page: 2, limit: 10 });
+  assert.throws(() => paginationQuerySchema.parse({ page: '0' }));
+  assert.throws(() => paginationQuerySchema.parse({ limit: '500' }));
 });
 
 void test('auth schemas normalize email and enforce bcrypt password limits', () => {
@@ -48,7 +57,6 @@ void test('auth schemas normalize email and enforce bcrypt password limits', () 
   assert.equal(reg.name, 'Alice');
   assert.equal(reg.email, 'alice@example.com');
 
-  // Minimum length is 8 characters
   assert.throws(() =>
     registerSchema.parse({
       name: 'Alice',
@@ -57,7 +65,6 @@ void test('auth schemas normalize email and enforce bcrypt password limits', () 
     })
   );
 
-  // Exceeds bcrypt's 72-byte limit (both ASCII and multi-byte UTF-8)
   assert.throws(() =>
     registerSchema.parse({
       name: 'Alice',
@@ -69,7 +76,7 @@ void test('auth schemas normalize email and enforce bcrypt password limits', () 
     registerSchema.parse({
       name: 'Alice',
       email: 'alice@example.com',
-      password: '🔐'.repeat(19), // 19 * 4 = 76 bytes
+      password: '🔐'.repeat(19), // 76 UTF-8 bytes
     })
   );
 

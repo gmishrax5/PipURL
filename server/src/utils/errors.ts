@@ -45,7 +45,33 @@ export class ConflictError extends AppError {
   }
 }
 
-// Check if an error thrown by MongoDB is a duplicate unique key error (code 11000)
-export function isDuplicateKeyError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+// Read PostgreSQL SQLSTATE code from either a raw pg error or DrizzleQueryError.cause
+export function getPgErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+
+  if ('code' in error && typeof error.code === 'string') {
+    return error.code;
+  }
+
+  if (
+    'cause' in error &&
+    typeof error.cause === 'object' &&
+    error.cause !== null &&
+    'code' in error.cause &&
+    typeof error.cause.code === 'string'
+  ) {
+    return error.cause.code;
+  }
+
+  return undefined;
+}
+
+// 23505 = unique_violation
+export function isUniqueViolation(error: unknown): boolean {
+  return getPgErrorCode(error) === '23505';
+}
+
+// 22P02 = invalid_text_representation (for example, malformed UUID)
+export function isInvalidUuidError(error: unknown): boolean {
+  return getPgErrorCode(error) === '22P02';
 }

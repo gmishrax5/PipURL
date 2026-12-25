@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const SLUG_REGEX = /^[a-zA-Z0-9_-]{3,30}$/;
 const SHORT_CODE_PARAM_REGEX = /^[a-zA-Z0-9_-]+$/;
-const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health']);
+const RESERVED_SLUGS = new Set(['api', 'auth', 'dashboard', 'health', 'ready']);
 
 // Only allow safe http:// or https:// URLs and normalize them with URL.href
 const httpUrlSchema = z
@@ -42,5 +42,17 @@ export const shortCodeParamSchema = z.object({
     .regex(SHORT_CODE_PARAM_REGEX, 'Invalid short code format.'),
 });
 
+// Validation rules for DELETE /api/urls/:id UUID parameter
+export const urlIdParamSchema = z.object({
+  id: z.uuid({ error: 'Invalid URL id.' }),
+});
+
+// Validation rules for GET /api/urls pagination query params
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
 export type CreateShortUrlInput = z.infer<typeof createShortUrlSchema>;
 export type ShortCodeParamInput = z.infer<typeof shortCodeParamSchema>;
+export type PaginationQueryInput = z.infer<typeof paginationQuerySchema>;

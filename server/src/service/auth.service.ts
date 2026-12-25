@@ -1,73 +1,104 @@
 import bcrypt from 'bcryptjs';
-import type { Types } from 'mongoose';
-import User, { BCRYPT_SALT_ROUNDS } from '../models/user.model.js';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { users } from '../db/schema.js';
 import type { AuthenticatedUser } from '../types/express.d.js';
-import { ConflictError, isDuplicateKeyError, UnauthorizedError } from '../utils/errors.js';
+import { ConflictError, isUniqueViolation, UnauthorizedError } from '../utils/errors.js';
 import { signToken } from '../utils/helper.js';
+
+// Cost factor 12 is the modern OWASP-recommended balance for bcrypt security and speed
+export const BCRYPT_SALT_ROUNDS = 12;
 
 // Precomputed non-secret bcrypt hash (cost 12) of random bytes.
 // Used when an email is not found so login always runs bcrypt.compare and avoids timing leaks.
 const DUMMY_PASSWORD_HASH = '$2b$12$Cge2z7JH3xyBZV125Sr2h.kWvXooFQRVV/55v4Psrln/.FWy.cHLa';
-
-// Look up safe user fields (without password) when authenticating a JWT token
-export async function findUserById(id: string | Types.ObjectId): Promise<AuthenticatedUser | null> {
-  return User.findById(id).select('_id name email').lean<AuthenticatedUser>();
-}
-
-// Create a new user account (password is hashed by the User pre-save hook)
-export async function registerUser(name: string, email: string, password: string): Promise<void> {
-  const normalizedEmail = email.trim().toLowerCase();
-  const existingUser = await User.findOne({ email: normalizedEmail }).select('_id').lean();
-  if (existingUser) {
-    throw new ConflictError('User already exists.');
-  }
-
-  try {
-    const newUser = new User({
-      name: name.trim(),
-      email: normalizedEmail,
-      password,
-    });
-    await newUser.save();
-  } catch (error: unknown) {
-    if (isDuplicateKeyError(error)) {
-      throw new ConflictError('User already exists.');
-    }
-    throw error;
-  }
-}
 
 export interface LoginResult {
   readonly token: string;
   readonly user: AuthenticatedUser;
 }
 
-// Verify email and password with bcrypt, upgrade older lower-cost hashes, and return JWT + user
+// Look up safe user fields (never passwordHash) when authenticating a JWT token
+export async function findUserById(id: string): Promise<AuthenticatedUser | null> {
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+
+  return user ?? null;
+}
+
+// Create a new user account with a bcrypt-hashed password (no session cookie issued yet)
+export async function registerUser(name: string, email: string, password: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const [existing] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, normalizedEmail))
+    .limit(1);
+
+  if (existing) {
+    throw new ConflictError('User already exists.');
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+
+  try {
+    await db.insert(users).values({
+      name: name.trim(),
+      email: normalizedEmail,
+      passwordHash,
+    });
+  } catch (error: unknown) {
+    if (isUniqueViolation(error)) {
+      throw new ConflictError('User already exists.');
+    }
+    throw error;
+  }
+}
+
+// Verify email and password with bcrypt, upgrade older lower-cost hashes, and return JWT + safe user
 export async function loginUser(email: string, password: string): Promise<LoginResult> {
   const normalizedEmail = email.trim().toLowerCase();
-  // Explicitly include password because userSchema sets select: false by default
-  const user = await User.findOne({ email: normalizedEmail }).select('+password');
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      passwordHash: users.passwordHash,
+    })
+    .from(users)
+    .where(eq(users.email, normalizedEmail))
+    .limit(1);
 
   if (!user) {
     await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
     throw new UnauthorizedError('Invalid credentials.');
   }
 
-  const isPasswordValid = await user.comparePassword(password);
+  const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
   if (!isPasswordValid) {
     throw new UnauthorizedError('Invalid credentials.');
   }
 
-  // Seamlessly re-hash legacy passwords if they were stored with fewer bcrypt rounds
-  if (bcrypt.getRounds(user.password) < BCRYPT_SALT_ROUNDS) {
-    user.password = password;
-    await user.save();
+  // Seamlessly re-hash legacy passwords if stored with fewer bcrypt rounds
+  if (bcrypt.getRounds(user.passwordHash) < BCRYPT_SALT_ROUNDS) {
+    const upgradedHash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+    await db
+      .update(users)
+      .set({ passwordHash: upgradedHash, updatedAt: new Date() })
+      .where(eq(users.id, user.id));
   }
 
   return {
-    token: signToken({ id: user._id.toString() }),
+    token: signToken({ id: user.id }),
     user: {
-      _id: user._id,
+      id: user.id,
       name: user.name,
       email: user.email,
     },

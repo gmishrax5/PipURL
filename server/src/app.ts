@@ -1,7 +1,9 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
 import { env } from './config/env.js';
 import { redirectFromShortUrl } from './controllers/shortUrl.controller.js';
+import { checkDatabaseConnection } from './db/index.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import shortUrlRoutes from './routes/shortUrl.routes.js';
@@ -11,11 +13,19 @@ import urlRoutes from './routes/url.routes.js';
 export function createApp(): Express {
   const app = express();
 
-  // Parse JSON and URL-encoded request bodies
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  // Trust the first reverse proxy (Render, Railway, Nginx, ALB) so req.ip and Secure cookies work
+  if (env.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+  }
 
-  // Allow the frontend client to send cookies and API requests
+  // Standard HTTP security headers
+  app.use(helmet());
+
+  // Parse JSON and URL-encoded bodies with safe payload size limits
+  app.use(express.json({ limit: '16kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '16kb' }));
+
+  // Allow the frontend client to send HttpOnly cookies and API requests
   app.use(
     cors({
       origin: [...env.corsOrigins],
@@ -23,9 +33,19 @@ export function createApp(): Express {
     })
   );
 
-  // Simple health-check endpoint
+  // Liveness check (process is up)
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
+  });
+
+  // Readiness check (process can reach PostgreSQL)
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      await checkDatabaseConnection();
+      res.status(200).json({ status: 'ready', db: 'connected' });
+    } catch {
+      res.status(503).json({ status: 'degraded', db: 'disconnected' });
+    }
   });
 
   // Ignore browser favicon requests so they never hit the /:id redirect route

@@ -1,9 +1,11 @@
 import type { Request, RequestHandler, Response } from 'express';
-import mongoose from 'mongoose';
+import { z } from 'zod';
 import { AUTH_COOKIE_NAME, cookiesOptions } from '../config/env.js';
 import { findUserById } from '../service/auth.service.js';
 import { UnauthorizedError } from '../utils/errors.js';
 import { verifyToken } from '../utils/helper.js';
+
+const uuidSchema = z.uuid();
 
 // Extract the accessToken cookie value from the raw Cookie header
 function getAccessToken(req: Request): string | null {
@@ -41,7 +43,7 @@ async function resolveUserFromCookie(req: Request, res: Response): Promise<boole
 
   try {
     const decoded = verifyToken(token);
-    if (!mongoose.isValidObjectId(decoded.id)) {
+    if (!uuidSchema.safeParse(decoded.id).success) {
       clearAuthCookie(res);
       return false;
     }

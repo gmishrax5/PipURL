@@ -6,10 +6,12 @@ import {
   getDestinationUrl,
   listUserShortUrls,
 } from '../service/shortUrl.service.js';
-import { NotFoundError, UnauthorizedError } from '../utils/errors.js';
+import { BadRequestError, NotFoundError, UnauthorizedError } from '../utils/errors.js';
 import {
   type CreateShortUrlInput,
+  paginationQuerySchema,
   shortCodeParamSchema,
+  urlIdParamSchema,
 } from '../validators/shortUrl.validator.js';
 
 // Handle POST /api/create/: create a short link.
@@ -23,7 +25,7 @@ export async function createShortUrl(
     throw new UnauthorizedError('Please log in to create a custom slug.');
   }
 
-  const shortCode = await createShortUrlService(url, req.user?._id ?? null, slug);
+  const shortCode = await createShortUrlService(url, req.user?.id ?? null, slug);
 
   res.status(201).json({ shortUrl: `${env.appUrl}${shortCode}` });
 }
@@ -39,31 +41,46 @@ export async function redirectFromShortUrl(req: Request, res: Response): Promise
   res.redirect(302, destinationUrl);
 }
 
-// Handle GET /api/urls: return short links owned by the logged-in user
+// Handle GET /api/urls: return paginated short links owned by the logged-in user
 export async function getMyShortUrls(req: Request, res: Response): Promise<void> {
   if (!req.user) {
     throw new UnauthorizedError('Authentication required.');
   }
 
-  const items = await listUserShortUrls(req.user._id);
-  const urls = items.map((item) => ({
-    _id: item._id,
-    full_url: item.full_url,
-    short_code: item.short_url,
-    short_url: `${env.appUrl}${item.short_url}`,
+  const { page, limit } = paginationQuerySchema.parse(req.query);
+  const result = await listUserShortUrls(req.user.id, page, limit);
+  const urls = result.items.map((item) => ({
+    id: item.id,
+    full_url: item.fullUrl,
+    short_code: item.shortCode,
+    short_url: `${env.appUrl}${item.shortCode}`,
     clicks: item.clicks,
     createdAt: item.createdAt,
   }));
 
-  res.status(200).json({ success: true, urls });
+  res.status(200).json({
+    success: true,
+    urls,
+    pagination: {
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
+      totalPages: result.totalPages,
+    },
+  });
 }
 
-// Handle DELETE /api/urls/:id: verify ownership and delete the link
+// Handle DELETE /api/urls/:id: validate UUID, verify ownership, and delete the link
 export async function deleteMyShortUrl(req: Request<{ id: string }>, res: Response): Promise<void> {
   if (!req.user) {
     throw new UnauthorizedError('Authentication required.');
   }
 
-  await deleteUserShortUrl(req.params.id, req.user._id);
+  const parsedParams = urlIdParamSchema.safeParse(req.params);
+  if (!parsedParams.success) {
+    throw new BadRequestError('Invalid URL id.');
+  }
+
+  await deleteUserShortUrl(parsedParams.data.id, req.user.id);
   res.status(200).json({ success: true, message: 'Short URL deleted.' });
 }
