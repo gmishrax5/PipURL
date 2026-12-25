@@ -6,9 +6,10 @@ import { useAppSelector } from '../store/hooks';
 import { ArrowUpRightIcon, BrandMark, GitHubIcon } from './Icons';
 
 const GITHUB_REPO_URL = 'https://github.com/gmishrax5/PipURL';
+const CREATOR_URL = 'https://gouravv.me';
 
-// Top navigation bar with rounded pill geometry on pure black:
-// includes open-source GitHub link, contextual Dashboard pill on /, and auth actions.
+// Clean frosted top bar on #000000:
+// Left: PipURL mark + subtle creator credit. Right: GitHub, conditional Dashboard on /, and Auth actions.
 function Navbar() {
   const router = useRouter();
   const user = useAppSelector(selectAuthUser);
@@ -38,57 +39,56 @@ function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-black/90 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 border-b border-white/8 bg-black/75 backdrop-blur-xl">
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/"
-            className="group inline-flex items-center gap-2.5 text-white transition hover:opacity-90"
+            className="group inline-flex shrink-0 items-center gap-2.5 text-white transition hover:opacity-90"
           >
-            <BrandMark className="h-6 w-6 text-white transition group-hover:rotate-[-6deg]" />
-            <span className="font-display text-xl font-bold tracking-tight">PipURL</span>
+            <BrandMark className="h-5 w-5 text-white transition-transform duration-200 group-hover:scale-105" />
+            <span className="font-display text-lg font-semibold tracking-tight">PipURL</span>
           </Link>
 
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-white/12 sm:inline-block" />
+
           <a
-            href={GITHUB_REPO_URL}
+            href={CREATOR_URL}
             target="_blank"
             rel="noreferrer"
-            aria-label="View PipURL source code on GitHub"
-            className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-[#070709] px-3 py-1 font-mono text-[11px] text-zinc-400 transition hover:border-white/30 hover:text-white md:inline-flex"
+            className="hidden items-center gap-1 font-mono text-[11px] text-zinc-500 transition hover:text-zinc-200 sm:inline-flex"
           >
-            <GitHubIcon className="h-3.5 w-3.5" />
-            <span>Star on GitHub</span>
-            <ArrowUpRightIcon className="h-3 w-3 text-zinc-500" />
+            <span>by</span>
+            <span className="text-zinc-300">gouravv.me</span>
+            <ArrowUpRightIcon className="h-3 w-3 text-zinc-600" />
           </a>
         </div>
 
-        {/* Right side: GitHub on mobile + Dashboard (only when authenticated on /) + auth controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-3">
           <a
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer"
             aria-label="PipURL GitHub repository"
-            className="inline-flex items-center justify-center rounded-full border border-white/12 bg-[#070709] p-2 text-zinc-400 transition hover:border-white/30 hover:text-white md:hidden"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
           >
-            <GitHubIcon className="h-4 w-4" />
+            <GitHubIcon className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">GitHub</span>
           </a>
 
           {user ? (
             <>
-              <div className="hidden items-center gap-2 rounded-full border border-white/12 bg-[#070709] py-1 pr-3 pl-1.5 sm:inline-flex">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#c8ff2e] font-mono text-[11px] font-bold text-black">
+              <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-zinc-300 sm:inline-flex">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#a3e635]/20 font-mono text-[10px] font-semibold text-[#a3e635]">
                   {userInitial}
                 </span>
-                <span className="max-w-[140px] truncate text-xs font-medium text-zinc-200">
-                  {user.name}
-                </span>
+                <span className="max-w-[110px] truncate">{user.name}</span>
               </div>
 
               {showDashboardLink && (
                 <Link
                   to="/dashboard"
-                  className="rounded-full border border-[#c8ff2e]/45 bg-[#c8ff2e]/12 px-4 py-1.5 text-xs font-semibold text-[#c8ff2e] transition hover:bg-[#c8ff2e] hover:text-black"
+                  className="rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
                 >
                   Dashboard
                 </Link>
@@ -98,15 +98,15 @@ function Navbar() {
                 type="button"
                 onClick={() => void handleLogout()}
                 disabled={logoutMutation.isPending}
-                className="cursor-pointer rounded-full border border-white/14 bg-[#070709] px-4 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/35 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                className="cursor-pointer rounded-full border border-white/10 px-3.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {logoutMutation.isPending ? 'Bye...' : 'Logout'}
+                {logoutMutation.isPending ? 'Signing out...' : 'Log out'}
               </button>
             </>
           ) : (
             <Link
               to="/auth"
-              className="rounded-full bg-white px-5 py-1.5 text-xs font-semibold text-black transition hover:bg-[#c8ff2e] sm:text-sm"
+              className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black transition hover:bg-zinc-200"
             >
               Sign in
             </Link>
@@ -114,10 +114,9 @@ function Navbar() {
         </div>
       </nav>
 
-      {/* Surface logout errors rather than failing silently */}
       {logoutError && (
         <p
-          className="border-t border-red-500/30 bg-red-950/60 px-4 py-2 text-center font-mono text-xs text-red-300"
+          className="border-t border-red-500/30 bg-red-950/60 px-4 py-2 text-center text-xs text-red-300"
           role="alert"
         >
           {logoutError}

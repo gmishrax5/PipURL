@@ -5,11 +5,19 @@ type IconProps = SVGProps<SVGSVGElement>;
 export function BrandMark(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
-      <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="1.75" />
+      <rect
+        x="2.25"
+        y="2.25"
+        width="19.5"
+        height="19.5"
+        rx="5.5"
+        stroke="currentColor"
+        strokeWidth="1.65"
+      />
       <path
-        d="M8.5 15.5L15.5 8.5M15.5 8.5H10M15.5 8.5V14"
-        stroke="#c8ff2e"
-        strokeWidth="2"
+        d="M8.5 15.5 15.5 8.5M15.5 8.5H10M15.5 8.5V14"
+        stroke="#a3e635"
+        strokeWidth="1.9"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -141,29 +149,10 @@ export function LinkIcon(props: IconProps) {
   );
 }
 
-export function SparkBoltIcon(props: IconProps) {
+export function CloseIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" {...props}>
-      <path
-        d="M11.2 2.5 4.8 11h5l-1 6.5 6.4-8.5h-5l1-6.5Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function GlobeIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" {...props}>
-      <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M2.8 10h14.4M10 2.5c2.2 2 3.3 4.5 3.3 7.5S12.2 15.5 10 17.5C7.8 15.5 6.7 13 6.7 10S7.8 4.5 10 2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
+      <path d="M6 6l8 8m0-8-8 8" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
     </svg>
   );
 }

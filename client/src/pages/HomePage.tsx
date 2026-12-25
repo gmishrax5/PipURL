@@ -1,190 +1,152 @@
 import { Link } from '@tanstack/react-router';
-import { ArrowRightIcon, ArrowUpRightIcon, GitHubIcon } from '../components/Icons';
+import { ArrowRightIcon } from '../components/Icons';
 import UrlShortener from '../components/UrlShortener';
 import { selectAuthUser, selectIsAuthenticated } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
 
-const GITHUB_REPO_URL = 'https://github.com/gmishrax5/PipURL';
-const CREATOR_URL = 'https://gouravv.me';
+const EXAMPLE_HANDLES = [
+  { handle: 'pipurl/github', clicks: '890 clicks', highlight: true },
+  { handle: 'pipurl/portfolio', clicks: '241 clicks', highlight: false },
+  { handle: 'pipurl/resume', clicks: '134 clicks', highlight: false },
+] as const;
 
-// Home landing experience on pure #000000 black:
-// focused hero typography, distraction-free Link Studio, and a balanced 3-card bento showcase.
+// Obsidian Studio landing page:
+// centered spotlight hero + frosted Link Composer + asymmetric product visualization bento.
 function HomePage() {
   const user = useAppSelector(selectAuthUser);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
 
   return (
-    <div className="my-auto flex w-full flex-col gap-9">
-      {/* Focused Hero */}
-      <section className="animate-panel-enter flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-[#070709] px-3.5 py-1.5 text-xs text-zinc-300">
-            <span className="h-2 w-2 rounded-full bg-[#c8ff2e]" />
-            <span className="font-mono text-[11px] uppercase tracking-wider">
-              Fast redirects · Custom slugs · Zero bloat
-            </span>
-          </div>
-
-          <h1 className="font-display mt-5 text-4xl font-extrabold leading-[0.98] tracking-tight text-white sm:text-6xl">
-            Drop the ugly URL.
-            <span className="mt-1 block text-zinc-500">
-              Own the{' '}
-              <span className="relative inline-block text-white">
-                <span className="relative z-10">shortcut</span>
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0 bottom-1 left-0 h-2.5 bg-[#c8ff2e]/30"
-                />
-              </span>
-              .
-            </span>
-          </h1>
+    <div className="my-auto flex w-full flex-col gap-12 py-2 sm:gap-16 sm:py-6">
+      {/* Spotlight Hero */}
+      <section className="animate-fade-rise mx-auto flex w-full max-w-3xl flex-col items-center text-center">
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 text-xs text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#a3e635]" aria-hidden="true" />
+          <span>Fast 302 redirects · Built with Neon &amp; Express</span>
         </div>
 
-        <p className="max-w-xs text-sm leading-relaxed text-zinc-400 lg:text-right">
-          Turn chaotic links into crisp shortcodes in one snap — with vanity slugs and real-time
-          click stats when you sign in.
-        </p>
-      </section>
-
-      {/* Main Composer Console */}
-      <section className="animate-panel-enter rounded-3xl border border-white/15 bg-[#070709] p-6 transition hover:border-white/25 sm:p-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#c8ff2e]" />
-            <span className="font-display text-sm font-bold tracking-tight text-white">
-              Link Studio
-            </span>
-          </div>
-
-          <span className="rounded-full border border-white/12 bg-black px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-            {isAuthenticated ? 'Custom Slug Unlocked' : 'Guest Mode'}
+        <h1 className="font-display mt-6 text-4xl font-semibold tracking-tight text-white sm:text-6xl sm:leading-[1.04]">
+          Short links that feel{' '}
+          <span className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent">
+            effortless.
           </span>
+        </h1>
+
+        <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+          Turn long, cluttered URLs into crisp{' '}
+          <code className="font-mono text-zinc-200">pipurl/</code> links in milliseconds — with
+          vanity slugs and live click analytics.
+        </p>
+
+        <div className="mt-8 w-full max-w-2xl text-left">
+          <UrlShortener />
         </div>
 
-        <UrlShortener />
+        {isAuthenticated && user && (
+          <Link
+            to="/dashboard"
+            className="mt-4 inline-flex items-center gap-1.5 text-xs text-zinc-400 transition hover:text-white"
+          >
+            <span>Signed in as {user.name} · Open your Dashboard</span>
+            <ArrowRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        )}
       </section>
 
-      {/* Balanced 3-Card Bento Grid */}
+      {/* Product Visualization Bento Showcase */}
       <section
-        aria-label="Features and project credits"
-        className="animate-panel-enter grid grid-cols-1 gap-4 md:grid-cols-3"
+        aria-label="Platform capabilities"
+        className="animate-fade-rise mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 md:grid-cols-12"
       >
-        {/* Card 1: Pipeline */}
-        <div className="flex flex-col justify-between rounded-3xl border border-white/12 bg-[#070709] p-6 transition hover:border-white/25">
-          <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
-            <span>WORKFLOW</span>
-            <span className="rounded-full border border-[#c8ff2e]/30 bg-[#c8ff2e]/10 px-2 py-0.5 text-[10px] text-[#c8ff2e]">
-              302 Edge
-            </span>
+        {/* Analytics Sparkline Showcase */}
+        <div className="glass-bevel flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/90 p-6 md:col-span-7">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-tight text-white">
+              Real-time click telemetry
+            </h2>
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
+              Every redirect increments atomically in Neon PostgreSQL so analytics stay accurate
+              without adding latency.
+            </p>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span className="rounded-full border border-white/10 bg-black px-3 py-1 text-zinc-400">
-              Paste
-            </span>
-            <ArrowRightIcon className="h-3.5 w-3.5 text-zinc-600" />
-            <span className="rounded-full border border-white/15 bg-black px-3 py-1 text-white">
-              Snap
-            </span>
-            <ArrowRightIcon className="h-3.5 w-3.5 text-zinc-600" />
-            <span className="rounded-full border border-[#c8ff2e]/40 bg-[#c8ff2e]/10 px-3 py-1 text-[#c8ff2e]">
-              Share
-            </span>
-          </div>
+          <div className="mt-6 rounded-xl border border-white/8 bg-black p-4">
+            <div className="flex items-center justify-between gap-2 font-mono text-xs">
+              <span className="text-white">
+                <span className="text-zinc-500">pipurl/</span>launch
+              </span>
+              <span className="rounded-full border border-[#a3e635]/25 bg-[#a3e635]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#a3e635]">
+                1,428 clicks
+              </span>
+            </div>
 
-          <p className="mt-4 text-xs leading-relaxed text-zinc-400">
-            Every click increments atomically in Neon PostgreSQL without slowing redirects.
-          </p>
+            <svg
+              viewBox="0 0 360 72"
+              fill="none"
+              aria-hidden="true"
+              className="mt-3 h-16 w-full overflow-visible"
+            >
+              <defs>
+                <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#a3e635" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="#a3e635" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="68" x2="360" y2="68" stroke="rgba(255,255,255,0.08)" />
+              <line
+                x1="0"
+                y1="36"
+                x2="360"
+                y2="36"
+                stroke="rgba(255,255,255,0.05)"
+                strokeDasharray="3 3"
+              />
+              <path
+                d="M0 58 C38 56, 56 42, 92 46 C128 50, 152 24, 188 28 C222 32, 248 16, 286 19 C316 21, 336 9, 360 6 L360 68 L0 68 Z"
+                fill="url(#sparkFill)"
+              />
+              <path
+                d="M0 58 C38 56, 56 42, 92 46 C128 50, 152 24, 188 28 C222 32, 248 16, 286 19 C316 21, 336 9, 360 6"
+                stroke="#a3e635"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <circle cx="360" cy="6" r="3.5" fill="#a3e635" />
+            </svg>
+          </div>
         </div>
 
-        {/* Card 2: Access CTA */}
-        <div className="flex flex-col justify-between rounded-3xl border border-white/12 bg-[#070709] p-6 transition hover:border-white/25">
-          <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500">
-            <span>ACCOUNT PERKS</span>
-            <span className={isAuthenticated ? 'text-[#c8ff2e]' : 'text-zinc-500'}>
-              {isAuthenticated ? 'ONLINE' : 'FREE'}
-            </span>
+        {/* Custom Branded Handles Stack */}
+        <div className="glass-bevel flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/90 p-6 md:col-span-5">
+          <div>
+            <h2 className="font-display text-lg font-semibold tracking-tight text-white">
+              Custom branded slugs
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+              Sign in to claim readable shortcuts and manage them cleanly from your dashboard.
+            </p>
           </div>
 
-          {isAuthenticated && user ? (
-            <>
-              <div className="mt-4">
-                <h2 className="font-display text-xl font-bold text-white">
-                  Yo {user.name}, you&apos;re in.
-                </h2>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Manage your custom slugs and watch live traffic spikes.
-                </p>
-              </div>
-              <Link
-                to="/dashboard"
-                className="mt-5 inline-flex items-center gap-2 font-mono text-xs font-semibold text-[#c8ff2e] transition hover:underline"
+          <div className="mt-6 flex flex-col gap-2">
+            {EXAMPLE_HANDLES.map((item) => (
+              <div
+                key={item.handle}
+                className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 font-mono text-xs ${
+                  item.highlight
+                    ? 'border-[#a3e635]/35 bg-[#a3e635]/[0.06] text-white'
+                    : 'border-white/8 bg-black text-zinc-300'
+                }`}
               >
-                Open Dashboard
-                <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Link>
-            </>
-          ) : (
-            <>
-              <div className="mt-4">
-                <h2 className="font-display text-xl font-bold text-white">Ditch random strings.</h2>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Sign in once to claim custom handles like{' '}
-                  <code className="text-zinc-200">/portfolio</code> and track clicks.
-                </p>
+                <span className="truncate">{item.handle}</span>
+                <span
+                  className={`shrink-0 text-[11px] ${
+                    item.highlight ? 'text-[#a3e635]' : 'text-zinc-500'
+                  }`}
+                >
+                  {item.clicks}
+                </span>
               </div>
-              <Link
-                to="/auth"
-                className="mt-5 inline-flex items-center gap-2 font-mono text-xs font-semibold text-white transition hover:text-[#c8ff2e]"
-              >
-                Claim custom slugs
-                <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* Card 3: Creator & Open Source Showcase */}
-        <div className="flex flex-col justify-between rounded-3xl border border-white/12 bg-[#070709] p-6 transition hover:border-[#c8ff2e]/40">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] text-zinc-500">BUILT BY</span>
-            <span className="rounded-full border border-white/10 bg-black px-2.5 py-0.5 font-mono text-[10px] text-zinc-400">
-              Open Source
-            </span>
-          </div>
-
-          <div className="mt-4 flex items-center gap-3">
-            <div className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#c8ff2e] text-lg font-extrabold text-black">
-              G
-            </div>
-            <div className="min-w-0">
-              <p className="font-display truncate text-base font-bold text-white">gouravv.me</p>
-              <p className="font-mono truncate text-[11px] text-zinc-500">Full-stack TypeScript</p>
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            <a
-              href={CREATOR_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-3 py-2 font-mono text-[11px] font-semibold text-black transition hover:bg-[#c8ff2e]"
-            >
-              <span>gouravv.me</span>
-              <ArrowUpRightIcon className="h-3.5 w-3.5" />
-            </a>
-
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-white/15 bg-black px-3 py-2 font-mono text-[11px] text-zinc-200 transition hover:border-white/40 hover:text-white"
-            >
-              <GitHubIcon className="h-3.5 w-3.5" />
-              <span>GitHub</span>
-              <ArrowUpRightIcon className="h-3.5 w-3.5" />
-            </a>
+            ))}
           </div>
         </div>
       </section>

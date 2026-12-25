@@ -9,8 +9,7 @@ export interface LoginFormProps {
   notice?: string;
 }
 
-// Reusable login form UI with mode switcher, password visibility toggle,
-// and async validation synced with the backend auth API.
+// Refined obsidian sign-in panel preserving server credential validation & notice states.
 function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,7 +17,6 @@ function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Handle form submission: validate fields, call onSubmit, and show errors if login fails
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
@@ -46,35 +44,31 @@ function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
   }
 
   return (
-    <section className="animate-panel-enter w-full max-w-md rounded-3xl border border-white/15 bg-[#070709] p-6 sm:p-8">
-      {/* Segmented mode switcher */}
-      <div className="grid grid-cols-2 rounded-full border border-white/12 bg-black p-1 font-mono text-xs">
-        <span className="rounded-full bg-[#c8ff2e] py-2 text-center font-semibold text-black">
-          Log in
-        </span>
+    <section className="animate-fade-rise glass-bevel w-full max-w-[420px] rounded-2xl border border-white/12 bg-zinc-950/95 p-6 sm:p-8">
+      <div className="grid grid-cols-2 rounded-xl border border-white/10 bg-black p-1 text-xs font-medium">
+        <span className="rounded-lg bg-white/12 py-2 text-center text-white">Sign in</span>
         <button
           type="button"
           onClick={onSwitchToRegister}
-          className="cursor-pointer rounded-full py-2 text-center text-zinc-400 transition hover:text-white"
+          className="cursor-pointer rounded-lg py-2 text-center text-zinc-500 transition hover:text-zinc-200"
         >
-          Sign up
+          Create account
         </button>
       </div>
 
-      <div className="mt-6 border-b border-white/10 pb-5">
-        <h2 className="font-display text-3xl font-extrabold tracking-tight text-white">
-          Welcome back.
-        </h2>
-        <p className="mt-1.5 text-sm text-zinc-400">
-          Jump back in to manage your custom slugs &amp; click stats.
+      <div className="mt-6 border-b border-white/8 pb-5">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Welcome back
+        </h1>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+          Sign in to manage your custom slugs and track click performance.
         </p>
       </div>
 
       <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit}>
-        {/* Show success feedback (for example, right after registering) */}
         {notice && (
           <p
-            className="rounded-2xl border border-[#c8ff2e]/35 bg-[#c8ff2e]/10 px-4 py-2.5 text-sm text-[#c8ff2e]"
+            className="rounded-xl border border-[#a3e635]/30 bg-[#a3e635]/10 px-3.5 py-2.5 text-xs text-[#a3e635]"
             role="status"
           >
             {notice}
@@ -114,7 +108,7 @@ function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="cursor-pointer rounded-md p-1.5 text-zinc-500 transition hover:bg-white/5 hover:text-zinc-200"
+              className="cursor-pointer rounded-lg p-1.5 text-zinc-500 transition hover:bg-white/8 hover:text-zinc-200"
             >
               {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
             </button>
@@ -123,7 +117,7 @@ function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
 
         {error && (
           <p
-            className="rounded-2xl border border-red-500/30 bg-red-950/40 px-4 py-2.5 text-sm text-red-300"
+            className="rounded-xl border border-red-500/30 bg-red-950/35 px-3.5 py-2.5 text-xs text-red-300"
             role="alert"
           >
             {error}
@@ -131,12 +125,12 @@ function LoginForm({ onSubmit, onSwitchToRegister, notice }: LoginFormProps) {
         )}
 
         <button
-          className="mt-2 inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[#c8ff2e] px-5 py-3 text-sm font-bold text-black transition hover:bg-[#d8ff66] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+          className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black shadow-[0_1px_16px_rgba(255,255,255,0.16)] transition hover:bg-zinc-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-zinc-500 disabled:shadow-none"
           type="submit"
           disabled={loading || !email.trim() || !password}
         >
-          <span>{loading ? 'Signing you in...' : 'Sign in'}</span>
-          {!loading && <ArrowRightIcon className="h-4 w-4" />}
+          <span>{loading ? 'Signing in...' : 'Sign in'}</span>
+          {!loading && <ArrowRightIcon className="h-3.5 w-3.5" />}
         </button>
       </form>
     </section>

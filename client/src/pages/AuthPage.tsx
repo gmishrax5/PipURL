@@ -5,8 +5,7 @@ import RegisterForm from '../components/RegisterForm';
 import { useLoginMutation, useRegisterMutation } from '../queries/auth.queries';
 import type { LoginCredentials, RegisterPayload } from '../types';
 
-// Authentication page that switches between Login and Register forms.
-// Uses TanStack Query mutations (which keep Redux and Query cache synchronized).
+// Centered auth flow switching cleanly between sign-in and account creation.
 function AuthPage() {
   const navigate = useNavigate();
   const router = useRouter();
@@ -29,12 +28,12 @@ function AuthPage() {
   // Register a new account via mutation, then switch back to Login with a notice
   async function handleRegister(details: RegisterPayload) {
     await registerMutation.mutateAsync(details);
-    setNotice('Account created! Please log in to continue.');
+    setNotice('Account created. Sign in to continue.');
     setShowRegister(false);
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center">
+    <div className="flex flex-1 flex-col items-center justify-center py-4">
       {showRegister ? (
         <RegisterForm
           onSubmit={handleRegister}
