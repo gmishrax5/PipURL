@@ -2,7 +2,7 @@
 
 **A fast, minimal URL shortener built in 100% TypeScript — sub-30ms cached redirects, custom slugs, real-time click analytics, and a horizontally scaled backend.**
 
-[Live App](https://pipurl.vercel.app) · [Built by gouravv.me](https://gouravv.me)
+[Live App](https://pipurl.vercel.app) · [System Deep Dive](./system.md) · [Built by gouravv.me](https://gouravv.me)
 
 ---
 
@@ -30,6 +30,8 @@ flowchart LR
 - **Cached Redirect Latency:** `27.9 ms` (`p50`, sequential) · **`469.5 req/s`** concurrent burst (`36.6 ms` `p50`)
 - **API Health Burst:** **`518.9 req/s`** across 4 replicas (`server-1`..`server-4`)
 - **DB Efficiency:** Cold DB ping is `94.5 ms` (`p50`) — Redis handles hot redirects with zero DB round-trip and batches clicks into PostgreSQL every `3s`
+
+> **Want the full from-scratch walkthrough?** Read **[system.md](./system.md)** for an in-depth breakdown of every layer — Vercel proxy rules, React state & guards, Nginx `least_conn` + Docker Compose, Redis Lua click batching, SQL schema/CTEs, and the EC2 operations runbook.
 
 ---
 
