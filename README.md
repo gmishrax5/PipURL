@@ -1,54 +1,89 @@
-# PipURL
+<a id="top"></a>
 
-**A fast, minimal URL shortener built in 100% TypeScript — sub-30ms cached redirects, custom slugs, real-time click analytics, and a horizontally scaled backend.**
+<div align="center">
 
-[Live App](https://pipurl.vercel.app) · [System Deep Dive](./system.md) · [Built by gouravv.me](https://gouravv.me)
+# ⚡ PipURL
+
+### Fast, Sub-30ms URL Shortener with Custom Slugs, Live Analytics & Horizontal Scaling
+
+*Built in **100% TypeScript** — edge-proxied HTTPS redirects, Redis LFU caching, batched PostgreSQL analytics, and a 4-replica Nginx load-balanced backend.*
+
+![TypeScript](https://img.shields.io/badge/TypeScript-100%25-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7_LFU-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Nginx_LB-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+**[Live App](https://pipurl.vercel.app)** &nbsp;•&nbsp; **[System Deep Dive](./system.md)** &nbsp;•&nbsp; **[gouravv.me](https://gouravv.me)**
+
+</div>
 
 ---
 
-## Highlights
+<div align="center">
 
-- **Instant & Vanity Links:** Shorten URLs anonymously on `/`, or sign in to claim custom `pipurl/<slug>` handles.
-- **Click Analytics Workspace:** Search, sort, copy, delete, and track real-time link performance on `/dashboard`.
-- **Sub-30ms Redirect Engine:** Shared **Redis (`volatile-lfu`)** cache serves hot links with batched 3-second atomic click flushes to PostgreSQL.
-- **Horizontally Scaled Architecture:** **Nginx (`least_conn`)** load balances across **4 stateless Node/Express replicas** with shared Redis rate limiting.
-- **Production Security:** `HttpOnly` JWT cookies, off-thread `bcryptjs` worker pool, Zod validation, `helmet`, strict CORS, and edge-proxied HTTPS redirects.
+| ⚡ Warm Redirect (`p50`) | 🚀 Redirect Burst | 🌐 API Health Burst | 🧩 Backend Replicas | ⏱️ DB Click Flush |
+| :---: | :---: | :---: | :---: | :---: |
+| **27.9 ms** | **469.5 req/s** | **518.9 req/s** | **4** stateless | every **3 s** |
+
+</div>
 
 ---
 
-## Architecture
+## ✨ Why PipURL
+
+- **🔗 Instant & Custom Short Links:** Shorten URLs anonymously on `/`, or sign in to claim vanity `pipurl/<slug>` handles.
+- **📊 Live Analytics Dashboard:** Track total links, total clicks, top performing link, server-side search/sort, copy, and delete in `/dashboard`.
+- **⚡ Sub-30ms Redirect Engine:** Shared **Redis (`volatile-lfu`)** serves cached redirects in `~28 ms` with zero DB round-trip, batching clicks to Neon every `3s` via atomic Lua scripts.
+- **⚖️ Load-Balanced Cluster:** **Nginx (`least_conn`)** distributes traffic across **4 Node/Express replicas** with shared Redis caching and rate limits.
+- **🛡️ Production Security:** `HttpOnly` JWT cookies, off-thread `bcryptjs` worker pool, Zod validation, `helmet`, strict CORS, and edge-proxied HTTPS short links.
+
+---
+
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
-    Client["React 19 + Vercel Edge Proxy"] --> Nginx["Nginx Load Balancer (least_conn)"]
-    Nginx --> Replicas["4× Express API Replicas"]
-    Replicas <--> Redis[("Redis 7 (LFU Cache · Clicks · Rate Limits)")]
+    Client(["React 19 + Vercel Edge Proxy"]) --> Nginx["Nginx LB (least_conn)"]
+    Nginx --> Replicas["4× Express Replicas"]
+    Replicas <--> Redis[("Redis 7 · LFU Cache · Clicks · Rate Limits")]
     Replicas <--> DB[("Neon PostgreSQL")]
+
+    classDef edge fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef proxy fill:#047857,stroke:#065f46,color:#fff
+    classDef app fill:#1d4ed8,stroke:#1e40af,color:#fff
+    classDef cache fill:#b91c1c,stroke:#991b1b,color:#fff
+    classDef db fill:#0e7490,stroke:#155e75,color:#fff
+
+    class Client edge
+    class Nginx proxy
+    class Replicas app
+    class Redis cache
+    class DB db
 ```
 
-### Observed Production Benchmarks
-- **Cached Redirect Latency:** `27.9 ms` (`p50`, sequential) · **`469.5 req/s`** concurrent burst (`36.6 ms` `p50`)
-- **API Health Burst:** **`518.9 req/s`** across 4 replicas (`server-1`..`server-4`)
-- **DB Efficiency:** Cold DB ping is `94.5 ms` (`p50`) — Redis handles hot redirects with zero DB round-trip and batches clicks into PostgreSQL every `3s`
-
-> **Want the full from-scratch walkthrough?** Read **[system.md](./system.md)** for an in-depth breakdown of every layer — Vercel proxy rules, React state & guards, Nginx `least_conn` + Docker Compose, Redis Lua click batching, SQL schema/CTEs, and the EC2 operations runbook.
+> [!TIP]
+> **Want the complete from-scratch walkthrough?** Read **[system.md](./system.md)** for every layer in full detail — Vercel rewrite ordering, Redux/TanStack state & route guards, Docker Compose + Nginx config, Redis Lua batching, SQL CTEs, benchmarks, and the EC2 runbook.
 
 ---
 
-## Tech Stack
+## 🧰 Tech Stack
 
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, TanStack Router, TanStack Query, Redux Toolkit
-- **Backend:** Node.js 22, TypeScript 6, Express 5, Drizzle ORM, Zod v4, `bcryptjs` (`worker_threads`), `jsonwebtoken`
-- **Infra & Storage:** Nginx, Redis 7 (`ioredis`, `rate-limit-redis`), Neon PostgreSQL, Vercel, AWS EC2
+| Layer | Stack |
+| --- | --- |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, TanStack Router, TanStack Query, Redux Toolkit |
+| **Backend** | Node.js 22, TypeScript 6, Express 5, Drizzle ORM, Zod v4, `bcryptjs` (`worker_threads`), `jsonwebtoken` |
+| **Scaling & Infra** | Nginx (`least_conn`), Redis 7 (`ioredis`, `rate-limit-redis`), Neon PostgreSQL, Docker Compose, Vercel, AWS EC2 |
 
 ---
 
-## Quick Start
+## 🚀 Quick Start
 
-### Prerequisites
-Node.js `22+`, npm, PostgreSQL (e.g. [Neon](https://neon.tech)), and Docker *(optional, for cluster mode)*.
+**Prerequisites:** Node.js `22+`, npm, PostgreSQL (e.g. [Neon](https://neon.tech)), and Docker *(optional, for multi-replica cluster mode)*.
 
-### 1. Environment (`server/.env`)
+### 1. Configure Environment (`server/.env`)
+
 Copy `server/.env.example` to `server/.env`:
 
 ```dotenv
@@ -64,46 +99,52 @@ COOKIE_SAME_SITE=lax
 
 ### 2. Run Backend
 
-**Docker Cluster (Nginx LB + Redis + 4 Replicas on `:8080`):**
-```sh
-cd server && npm install && npm run db:push && cd ..
-docker compose --env-file ./server/.env up -d --build
-```
-
-**Or Single-Node Dev (in-memory LRU fallback):**
-```sh
-cd server && npm install && npm run db:push && npm run dev
-```
+- **Option A — Full Scaled Cluster (Nginx LB + Redis + 4 Replicas on `:8080`):**
+  ```sh
+  cd server && npm install && npm run db:push && cd ..
+  docker compose --env-file ./server/.env up -d --build
+  ```
+- **Option B — Single-Node Local Dev (in-memory LRU fallback):**
+  ```sh
+  cd server && npm install && npm run db:push && npm run dev
+  ```
 
 ### 3. Run Frontend
+
 ```sh
 cd client && npm install && npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open **`http://localhost:5173`**.
 
 ---
 
-## Core API Routes
+## 🔌 Core API Routes
 
-| Route | Auth | Description |
-| --- | --- | --- |
-| `GET /api/health` · `GET /api/ready` | Public | Liveness & DB/Redis readiness probes |
-| `POST /api/auth/register` · `/login` · `/logout` | Public | Account signup, cookie login & sign-out |
-| `GET /api/auth/me` | Required | Current session user |
+| Route | Auth | Purpose |
+| --- | :---: | --- |
+| `GET /api/health` · `GET /api/ready` | Public | Liveness & PostgreSQL/Redis readiness probes |
+| `POST /api/auth/register` · `/login` · `/logout` | Public | Account signup, `HttpOnly` cookie login & logout |
+| `GET /api/auth/me` | Required | Current authenticated user (`401` if guest) |
 | `POST /api/create/` | Optional | Shorten URL (custom `slug` requires login) |
-| `GET /api/urls` · `DELETE /api/urls/:id` | Required | Paginated links (`page`, `limit`, `sort`, `q`) & delete |
+| `GET /api/urls` · `DELETE /api/urls/:id` | Required | Paginated links (`page`, `limit`, `sort`, `q`) & ownership delete |
 | `GET /:id` | Public | `302` redirect + buffered click increment |
 
 ---
 
-## Checks
+## ✅ Verification
 
 ```sh
-# server/ & client/
+# Run inside server/ and client/
 npm run typecheck && npm run lint && npm run format:check && npm run build
 ```
 
 ---
 
-Crafted by **[gouravv.me](https://gouravv.me)** · Open source on [GitHub](https://github.com/gmishrax5/PipURL)
+<div align="center">
+
+Crafted by **[gouravv.me](https://gouravv.me)** · Open source on **[GitHub](https://github.com/gmishrax5/PipURL)**
+
+<a href="#top">↑ Back to top</a>
+
+</div>
