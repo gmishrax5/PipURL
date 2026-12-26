@@ -26,6 +26,18 @@ const optionalRedisUrlSchema = z
   )
   .optional();
 
+function parseTrustProxy(value: string | undefined, defaultValue: boolean): boolean | number {
+  if (value === undefined) return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  if (/^\d+$/.test(normalized)) {
+    const hops = Number(normalized);
+    if (hops >= 1 && hops <= 10) return hops;
+  }
+  return defaultValue;
+}
+
 function parseBooleanFlag(value: string | undefined, defaultValue: boolean): boolean {
   if (value === undefined) return defaultValue;
   const normalized = value.trim().toLowerCase();
@@ -111,7 +123,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>) {
     corsOrigins: parsedOrigins.length > 0 ? parsedOrigins : DEFAULT_CORS_ORIGINS,
     cookieSameSite: data.COOKIE_SAME_SITE,
     cookieSecure: parseBooleanFlag(data.COOKIE_SECURE, data.NODE_ENV === 'production'),
-    trustProxy: parseBooleanFlag(data.TRUST_PROXY, data.NODE_ENV === 'production'),
+    trustProxy: parseTrustProxy(data.TRUST_PROXY, data.NODE_ENV === 'production'),
     instanceId: data.INSTANCE_ID,
   };
 }

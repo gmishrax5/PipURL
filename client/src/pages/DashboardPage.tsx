@@ -5,6 +5,7 @@ import { useMyUrlsQuery } from '../queries/url.queries';
 import { selectAuthUser } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
 import { usePageSeo } from '../utils/seo';
+import { getShareableShortUrl } from '../utils/shortUrl';
 
 // Protected workspace (/dashboard):
 // frosted KPI summary row backed by server-side account aggregates, composer, and links table.
@@ -81,7 +82,7 @@ function DashboardPage() {
             </p>
             {topLink && (
               <a
-                href={topLink.short_url}
+                href={getShareableShortUrl(topLink.short_url, topLink.short_code)}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open ${topLink.short_code}`}

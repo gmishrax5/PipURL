@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCreateShortUrlMutation } from '../queries/url.queries';
 import { selectIsAuthenticated } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
+import { getShareableShortUrl } from '../utils/shortUrl';
 import ShortUrlResult from './ShortUrlResult';
 import UrlForm from './UrlForm';
 
@@ -82,7 +83,10 @@ function UrlShortener() {
       const created = await createMutation.mutateAsync(
         trimmedSlug ? { url: parsedUrl.href, slug: trimmedSlug } : { url: parsedUrl.href }
       );
-      setResult({ shortUrl: created, sourceLength: parsedUrl.href.length });
+      setResult({
+        shortUrl: getShareableShortUrl(created),
+        sourceLength: parsedUrl.href.length,
+      });
       setUrl('');
       setSlug('');
       if (isAuthenticated && pathname !== '/dashboard') {

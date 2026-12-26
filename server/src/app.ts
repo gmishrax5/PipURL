@@ -40,9 +40,9 @@ export function createApp(): Express {
   const allowedOrigins = new Set(env.corsOrigins);
   const vercelPreviewMatchers = buildVercelPreviewMatchers(env.corsOrigins);
 
-  // Trust the first reverse proxy (Nginx, Railway, Cloudflare, ALB) when configured
-  if (env.trustProxy) {
-    app.set('trust proxy', 1);
+  // Trust configured proxy hop count (1 for direct proxy; 2-3 behind Nginx + Vercel/Cloudflare)
+  if (env.trustProxy !== false) {
+    app.set('trust proxy', env.trustProxy === true ? 1 : env.trustProxy);
   }
 
   // Standard HTTP security headers

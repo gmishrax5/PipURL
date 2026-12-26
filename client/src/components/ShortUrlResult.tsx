@@ -1,3 +1,4 @@
+import { extractShortCode, getShareableShortUrl } from '../utils/shortUrl';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon } from './Icons';
 
 export interface ShortUrlResultProps {
@@ -7,24 +8,16 @@ export interface ShortUrlResultProps {
   onCopy: () => void;
 }
 
-function extractShortCode(shortUrl: string): string {
-  try {
-    return new URL(shortUrl).pathname.replace(/^\/+/, '');
-  } catch {
-    const segments = shortUrl.split('/').filter(Boolean);
-    return segments.at(-1) ?? shortUrl;
-  }
-}
-
-// Displays created short link as "pipurl/<code>" while preserving real target href & clipboard copy.
+// Displays created short link as "pipurl/<code>" while preserving a shareable HTTPS href & clipboard copy.
 function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResultProps) {
   if (!shortUrl) return null;
 
   const shortCode = extractShortCode(shortUrl);
+  const shareUrl = getShareableShortUrl(shortUrl, shortCode);
   const savedPercent =
-    sourceLength && sourceLength > shortUrl.length
-      ? Math.round(((sourceLength - shortUrl.length) / sourceLength) * 100)
-      : null;
+    sourceLength && sourceLength > shareUrl.length
+    ? Math.round(((sourceLength - shareUrl.length) / sourceLength) * 100)
+    : null;
 
   return (
     <section
@@ -36,8 +29,8 @@ function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResu
 
         <a
           className="font-mono min-w-0 truncate text-base font-semibold text-white transition hover:text-[#a3e635]"
-          href={shortUrl}
-          title={shortUrl}
+          href={shareUrl}
+          title={shareUrl}
           target="_blank"
           rel="noreferrer"
         >
@@ -54,11 +47,10 @@ function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResu
 
       <div className="flex shrink-0 items-center gap-2">
         <button
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
-            copied
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${copied
               ? 'border-[#a3e635] bg-[#a3e635] font-semibold text-black'
               : 'border-white/15 bg-black text-zinc-200 hover:border-white/35 hover:text-white'
-          }`}
+            }`}
           type="button"
           onClick={onCopy}
         >
@@ -67,7 +59,7 @@ function ShortUrlResult({ shortUrl, sourceLength, copied, onCopy }: ShortUrlResu
         </button>
 
         <a
-          href={shortUrl}
+          href={shareUrl}
           target="_blank"
           rel="noreferrer"
           aria-label="Open short link in new tab"

@@ -118,6 +118,14 @@ void test('parseEnv validates optional REDIS_URL, DB_POOL_MAX, TRUST_PROXY, and 
   assert.equal(scaled.cookieSecure, false);
   assert.equal(scaled.instanceId, 'server-1');
 
+  const multiHop = parseEnv({
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/pipurl',
+    APP_URL: 'https://pipurl.vercel.app/',
+    JWT_SECRET: 'dev-secret',
+    TRUST_PROXY: '3',
+  });
+  assert.equal(multiHop.trustProxy, 3);
+
   assert.throws(
     () =>
       parseEnv({

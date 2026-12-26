@@ -5,6 +5,26 @@
       "destination": "http://13.201.76.193/api/$1"
     },
     {
+      "source": "/auth",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/auth/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/([a-zA-Z0-9_-]+)",
+      "destination": "http://13.201.76.193/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

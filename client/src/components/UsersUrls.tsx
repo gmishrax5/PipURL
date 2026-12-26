@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDeleteShortUrlMutation, useMyUrlsQuery } from '../queries/url.queries';
 import type { ShortUrlItem, UrlSortMode } from '../types';
+import { getShareableShortUrl } from '../utils/shortUrl';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon, LinkIcon, TrashIcon } from './Icons';
 
 function extractHostname(rawUrl: string): string {
@@ -57,7 +58,7 @@ function UsersUrls() {
   async function handleCopy(item: ShortUrlItem) {
     setActionError('');
     try {
-      await navigator.clipboard.writeText(item.short_url);
+      await navigator.clipboard.writeText(getShareableShortUrl(item.short_url, item.short_code));
       setCopiedId(item.id);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -216,6 +217,7 @@ function UsersUrls() {
               : null;
             const shareWidth =
               maxClicks > 0 ? Math.max(5, Math.round((item.clicks / maxClicks) * 100)) : 0;
+            const shareUrl = getShareableShortUrl(item.short_url, item.short_code);
 
             return (
               <li
@@ -224,8 +226,8 @@ function UsersUrls() {
               >
                 <div className="min-w-0 flex-1">
                   <a
-                    href={item.short_url}
-                    title={item.short_url}
+                    href={shareUrl}
+                    title={shareUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="font-mono inline-block max-w-full truncate text-sm font-semibold text-white transition hover:text-[#a3e635]"
@@ -283,7 +285,7 @@ function UsersUrls() {
                   </button>
 
                   <a
-                    href={item.short_url}
+                    href={shareUrl}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={`Visit ${item.short_code}`}
