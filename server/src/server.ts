@@ -3,7 +3,6 @@ import { createApp } from './app.js';
 import { startClickFlushLoop, stopAndFlushClickBuffer } from './cache/redirectCache.js';
 import { env } from './config/env.js';
 import { closeDatabase, connectDatabaseWithRetry } from './db/index.js';
-import { warmVisitorStore } from './service/visitor.service.js';
 import { closePasswordPool } from './utils/passwordPool.js';
 
 function warnOnCrossSiteCookieMismatch(): void {
@@ -30,7 +29,6 @@ async function startServer(): Promise<void> {
   warnOnCrossSiteCookieMismatch();
   await connectDatabaseWithRetry();
   console.log('PostgreSQL connected');
-  await warmVisitorStore();
   startClickFlushLoop();
 
   const app = createApp();

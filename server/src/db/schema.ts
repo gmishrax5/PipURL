@@ -32,24 +32,5 @@ export const shortUrls = pgTable(
   ]
 );
 
-// Privacy-safe unique visitor hashes (SHA-256 digest only; raw IPs are never stored)
-export const siteVisitors = pgTable(
-  'site_visitors',
-  {
-    visitorHash: varchar('visitor_hash', { length: 64 }).primaryKey(),
-    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [index('site_visitors_first_seen_idx').on(table.firstSeenAt.desc())]
-);
-
-// Single-row atomic counters for site-wide metrics
-export const siteMetrics = pgTable('site_metrics', {
-  key: varchar('key', { length: 64 }).primaryKey(),
-  value: integer('value').notNull().default(0),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
-
 export type UserRow = typeof users.$inferSelect;
 export type ShortUrlRow = typeof shortUrls.$inferSelect;
-export type SiteVisitorRow = typeof siteVisitors.$inferSelect;
-export type SiteMetricRow = typeof siteMetrics.$inferSelect;

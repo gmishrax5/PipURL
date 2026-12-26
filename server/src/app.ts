@@ -9,7 +9,6 @@ import { redirectRateLimiter } from './middleware/rateLimit.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import shortUrlRoutes from './routes/shortUrl.routes.js';
 import urlRoutes from './routes/url.routes.js';
-import visitorRoutes from './routes/visitor.routes.js';
 import { ForbiddenError } from './utils/errors.js';
 
 const LOCALHOST_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -111,7 +110,6 @@ export function createApp(): Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/create', shortUrlRoutes);
   app.use('/api/urls', urlRoutes);
-  app.use('/api/visitor', visitorRoutes);
 
   // Short-link redirect route protected against abusive 404/bot scraping
   app.get('/:id', redirectRateLimiter, redirectFromShortUrl);

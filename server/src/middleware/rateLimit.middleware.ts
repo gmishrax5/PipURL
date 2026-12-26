@@ -24,19 +24,6 @@ export const createUrlRateLimiter = rateLimit({
   },
 });
 
-// Gentle rate limit for visitor tracking endpoints (disable xForwardedForHeader validation so proxied headers don't error in dev/tests)
-export const visitorRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 120,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  validate: { xForwardedForHeader: false },
-  message: {
-    success: false,
-    error: 'Too many visitor counter requests. Please try again later.',
-  },
-});
-
 // Protect short-link redirects against high-volume 404 bot scanning
 export const redirectRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
