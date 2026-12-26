@@ -98,3 +98,34 @@ void test('parseEnv throws when required variables are missing', () => {
     /Invalid environment configuration/
   );
 });
+
+void test('parseEnv validates optional REDIS_URL, DB_POOL_MAX, TRUST_PROXY, and INSTANCE_ID', () => {
+  const scaled = parseEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/pipurl',
+    APP_URL: 'http://localhost:8080/',
+    JWT_SECRET: 'a-strong-production-secret-at-least-32-chars',
+    REDIS_URL: 'redis://redis:6379',
+    DB_POOL_MAX: '5',
+    TRUST_PROXY: 'true',
+    COOKIE_SECURE: 'false',
+    INSTANCE_ID: 'server-1',
+  });
+
+  assert.equal(scaled.redisUrl, 'redis://redis:6379');
+  assert.equal(scaled.dbPoolMax, 5);
+  assert.equal(scaled.trustProxy, true);
+  assert.equal(scaled.cookieSecure, false);
+  assert.equal(scaled.instanceId, 'server-1');
+
+  assert.throws(
+    () =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://user:pass@localhost:5432/pipurl',
+        APP_URL: 'http://localhost:8080/',
+        JWT_SECRET: 'dev-secret',
+        REDIS_URL: 'http://not-redis:6379',
+      }),
+    /REDIS_URL must start with redis:\/\/ or rediss:\/\//
+  );
+});

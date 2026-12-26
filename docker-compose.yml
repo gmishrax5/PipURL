@@ -1,0 +1,99 @@
+x-backend-env: &backend-env
+  NODE_ENV: production
+  PORT: 8080
+  REDIS_URL: redis://redis:6379
+  DB_POOL_MAX: 5
+  APP_URL: http://localhost:8080/
+  TRUST_PROXY: 'true'
+  COOKIE_SECURE: 'false'
+  COOKIE_SAME_SITE: lax
+
+x-backend-service: &backend-service
+  build:
+    context: ./server
+    dockerfile: Dockerfile
+  image: pipurl-server:local
+  env_file:
+    - ./server/.env
+  depends_on:
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  healthcheck:
+    test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/ready']
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 15s
+
+services:
+  redis:
+    image: redis:7-alpine
+    command:
+      - redis-server
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - volatile-lfu
+      - --appendonly
+      - 'yes'
+    ports:
+      - '6379:6379'
+    volumes:
+      - pipurl_redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  server-1:
+    <<: *backend-service
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: server-1
+
+  server-2:
+    <<: *backend-service
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: server-2
+
+  server-3:
+    <<: *backend-service
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: server-3
+
+  server-4:
+    <<: *backend-service
+    environment:
+      <<: *backend-env
+      INSTANCE_ID: server-4
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - '8080:8080'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      server-1:
+        condition: service_healthy
+      server-2:
+        condition: service_healthy
+      server-3:
+        condition: service_healthy
+      server-4:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/api/health']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  pipurl_redis_data:

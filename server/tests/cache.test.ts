@@ -11,24 +11,24 @@ import {
   setRedirectCache,
 } from '../src/cache/redirectCache.js';
 
-void test('redirectCache supports warm hits, negative miss caching, and eviction', () => {
+void test('redirectCache supports warm hits, negative miss caching, and eviction', async () => {
   const code = 'cache-test-slug';
   const target = 'https://example.com/target';
 
   assert.equal(getCachedRedirectUrl(code), undefined);
   assert.equal(isKnownMissingShortCode(code), false);
 
-  markMissingShortCode(code);
+  await markMissingShortCode(code);
   assert.equal(isKnownMissingShortCode(code), true);
 
-  setRedirectCache(code, target);
+  await setRedirectCache(code, target);
   assert.equal(isKnownMissingShortCode(code), false);
   assert.equal(getCachedRedirectUrl(code), target);
 
   recordRedirectClick(code);
   assert.equal(hasPendingClickIncrements(), true);
 
-  evictRedirectCache(code);
+  await evictRedirectCache(code);
   assert.equal(getCachedRedirectUrl(code), undefined);
   assert.equal(isKnownMissingShortCode(code), true);
 });

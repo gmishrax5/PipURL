@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import { checkRedisConnection } from './cache/redisClient.js';
 import { env } from './config/env.js';
 import { redirectFromShortUrl } from './controllers/shortUrl.controller.js';
 import { checkDatabaseConnection } from './db/index.js';
@@ -39,13 +40,22 @@ export function createApp(): Express {
   const allowedOrigins = new Set(env.corsOrigins);
   const vercelPreviewMatchers = buildVercelPreviewMatchers(env.corsOrigins);
 
-  // Trust the first reverse proxy (Render, Railway, Nginx, ALB) so req.ip and Secure cookies work
-  if (env.nodeEnv === 'production') {
+  // Trust the first reverse proxy (Nginx, Railway, Cloudflare, ALB) when configured
+  if (env.trustProxy) {
     app.set('trust proxy', 1);
   }
 
   // Standard HTTP security headers
   app.use(helmet());
+
+  // Optionally tag responses with replica identifier for load-balancer verification
+  if (env.instanceId) {
+    const serverId = env.instanceId;
+    app.use((_req, res, next) => {
+      res.setHeader('X-Server-Id', serverId);
+      next();
+    });
+  }
 
   // Parse JSON and URL-encoded bodies with safe payload size limits
   app.use(express.json({ limit: '16kb' }));
@@ -81,6 +91,7 @@ export function createApp(): Express {
     res.status(200).json({
       service: 'PipURL API',
       status: 'ok',
+      ...(env.instanceId ? { instance: env.instanceId } : {}),
       health: '/api/health',
       ready: '/api/ready',
     });
@@ -88,16 +99,27 @@ export function createApp(): Express {
 
   // Liveness check (process is up)
   app.get('/api/health', (_req, res) => {
-    res.status(200).json({ status: 'ok' });
+    res.status(200).json({
+      status: 'ok',
+      ...(env.instanceId ? { instance: env.instanceId } : {}),
+    });
   });
 
-  // Readiness check (process can reach PostgreSQL)
+  // Readiness check (verifies PostgreSQL + configured Redis connectivity for LB health probes)
   app.get('/api/ready', async (_req, res) => {
     try {
-      await checkDatabaseConnection();
-      res.status(200).json({ status: 'ready', db: 'connected' });
+      const [, redisStatus] = await Promise.all([
+        checkDatabaseConnection(),
+        checkRedisConnection(),
+      ]);
+      res.status(200).json({
+        status: 'ready',
+        db: 'connected',
+        redis: redisStatus,
+        ...(env.instanceId ? { instance: env.instanceId } : {}),
+      });
     } catch {
-      res.status(503).json({ status: 'degraded', db: 'disconnected' });
+      res.status(503).json({ status: 'degraded' });
     }
   });
 

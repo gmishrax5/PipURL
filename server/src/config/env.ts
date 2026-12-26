@@ -3,7 +3,7 @@ import type { CookieOptions } from 'express';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-// Load variables from server/.env before reading process.env
+// Load variables from server/.env without overriding container/CLI environment variables
 dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 const DEFAULT_CORS_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -16,6 +16,24 @@ const postgresUrlSchema = z
     'Must be a valid PostgreSQL connection string (postgres:// or postgresql://)'
   );
 
+const optionalRedisUrlSchema = z
+  .string()
+  .trim()
+  .transform((value) => value || undefined)
+  .refine(
+    (value) => value === undefined || value.startsWith('redis://') || value.startsWith('rediss://'),
+    'REDIS_URL must start with redis:// or rediss://'
+  )
+  .optional();
+
+function parseBooleanFlag(value: string | undefined, defaultValue: boolean): boolean {
+  if (value === undefined) return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  return defaultValue;
+}
+
 // Validate environment variables at startup so misconfiguration fails fast
 const envSchema = z
   .object({
@@ -23,6 +41,8 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(8080),
     DATABASE_URL: postgresUrlSchema,
     DIRECT_URL: postgresUrlSchema.optional(),
+    REDIS_URL: optionalRedisUrlSchema,
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     APP_URL: z
       .url({ protocol: /^https?$/, error: 'APP_URL must be a valid http:// or https:// URL' })
       .transform((value) => (value.endsWith('/') ? value : `${value}/`)),
@@ -34,6 +54,13 @@ const envSchema = z
       .default('7d'),
     CLIENT_URL: z.string().optional(),
     COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
+    COOKIE_SECURE: z.string().optional(),
+    TRUST_PROXY: z.string().optional(),
+    INSTANCE_ID: z
+      .string()
+      .trim()
+      .transform((value) => value || undefined)
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
@@ -43,7 +70,8 @@ const envSchema = z
         message: 'JWT_SECRET must be at least 32 characters in production',
       });
     }
-    if (data.COOKIE_SAME_SITE === 'none' && data.NODE_ENV !== 'production') {
+    const isSecureCookie = parseBooleanFlag(data.COOKIE_SECURE, data.NODE_ENV === 'production');
+    if (data.COOKIE_SAME_SITE === 'none' && (!isSecureCookie || data.NODE_ENV !== 'production')) {
       ctx.addIssue({
         code: 'custom',
         path: ['COOKIE_SAME_SITE'],
@@ -75,11 +103,16 @@ export function parseEnv(rawEnv: Record<string, string | undefined>) {
     port: data.PORT,
     databaseUrl: data.DATABASE_URL,
     directUrl: data.DIRECT_URL,
+    redisUrl: data.REDIS_URL,
+    dbPoolMax: data.DB_POOL_MAX,
     appUrl: data.APP_URL,
     jwtSecret: data.JWT_SECRET,
     jwtExpiresIn: data.JWT_EXPIRES_IN,
     corsOrigins: parsedOrigins.length > 0 ? parsedOrigins : DEFAULT_CORS_ORIGINS,
     cookieSameSite: data.COOKIE_SAME_SITE,
+    cookieSecure: parseBooleanFlag(data.COOKIE_SECURE, data.NODE_ENV === 'production'),
+    trustProxy: parseBooleanFlag(data.TRUST_PROXY, data.NODE_ENV === 'production'),
+    instanceId: data.INSTANCE_ID,
   };
 }
 
@@ -90,7 +123,7 @@ export const AUTH_COOKIE_NAME = 'accessToken';
 // Cookie settings used when storing the JWT token after login
 export const cookiesOptions: CookieOptions = {
   httpOnly: true,
-  secure: env.nodeEnv === 'production',
+  secure: env.cookieSecure,
   sameSite: env.cookieSameSite,
   path: '/',
   maxAge: 1000 * 60 * 60 * 24 * 7, // 7 days

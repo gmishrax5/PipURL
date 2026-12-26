@@ -2,14 +2,14 @@ import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import {
   evictRedirectCache,
   flushClickBuffer,
-  getCachedRedirectUrl,
+  getRedirectCacheStatus,
   hasPendingClickIncrements,
-  isKnownMissingShortCode,
   markMissingShortCode,
   recordRedirectClick,
   runSingleflightLookup,
   setRedirectCache,
 } from '../cache/redirectCache.js';
+import { getRedisClient } from '../cache/redisClient.js';
 import { db, pool } from '../db/index.js';
 import { shortUrls } from '../db/schema.js';
 import {
@@ -64,7 +64,7 @@ function validateHttpDestination(rawUrl: string): string {
   }
 }
 
-// Create a short URL in a single INSERT query and warm the redirect cache immediately
+// Create a short URL in a single INSERT query and warm the shared redirect cache immediately
 export async function createShortUrl(
   fullUrl: string,
   userId?: string | null,
@@ -77,7 +77,7 @@ export async function createShortUrl(
         shortCode: slug,
         userId: userId ?? null,
       });
-      setRedirectCache(slug, fullUrl);
+      await setRedirectCache(slug, fullUrl);
       return slug;
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
@@ -95,7 +95,7 @@ export async function createShortUrl(
         shortCode,
         userId: userId ?? null,
       });
-      setRedirectCache(shortCode, fullUrl);
+      await setRedirectCache(shortCode, fullUrl);
       return shortCode;
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
@@ -108,17 +108,17 @@ export async function createShortUrl(
   throw new AppError('Could not generate a unique short URL. Please try again.', 500);
 }
 
-// Resolve shortCode through L1 LRU cache + negative miss cache + singleflight DB read,
-// queuing click increments in memory for batched background flushing (zero DB row-lock in hot path).
+// Resolve shortCode via shared Redis LFU cache (or local LRU fallback) + singleflight DB read,
+// queuing click increments cleanly for batched flushing.
 export async function getDestinationUrl(shortCode: string): Promise<string> {
-  const cachedUrl = getCachedRedirectUrl(shortCode);
-  if (cachedUrl !== undefined) {
-    const safeUrl = validateHttpDestination(cachedUrl);
+  const cached = await getRedirectCacheStatus(shortCode);
+  if (cached.hit === 'url') {
+    const safeUrl = validateHttpDestination(cached.url);
     recordRedirectClick(shortCode);
     return safeUrl;
   }
 
-  if (isKnownMissingShortCode(shortCode)) {
+  if (cached.hit === 'miss') {
     throw new NotFoundError('Short URL not found.');
   }
 
@@ -130,11 +130,11 @@ export async function getDestinationUrl(shortCode: string): Promise<string> {
       .limit(1);
 
     if (!record) {
-      markMissingShortCode(shortCode);
+      await markMissingShortCode(shortCode);
       return null;
     }
 
-    setRedirectCache(shortCode, record.fullUrl);
+    await setRedirectCache(shortCode, record.fullUrl);
     return record.fullUrl;
   });
 
@@ -155,9 +155,9 @@ export async function listUserShortUrls(
   sort: ListUrlsSortMode = 'newest',
   search = ''
 ): Promise<PaginatedShortUrls> {
-  // Flush pending buffered clicks only if non-empty so dashboard stats and sort-by-clicks are 100% live
-  if (hasPendingClickIncrements()) {
-    await flushClickBuffer().catch(() => undefined);
+  // Flush queued clicks across Redis/local buffer so dashboard metrics & click-sort stay live
+  if (getRedisClient() || hasPendingClickIncrements()) {
+    await flushClickBuffer({ waitForLock: true }).catch(() => undefined);
   }
 
   const offset = (page - 1) * limit;
@@ -225,7 +225,7 @@ export async function listUserShortUrls(
   return { items, total, page, limit, totalPages, summary };
 }
 
-// Atomically verify ownership and delete a short URL in a single SQL CTE round-trip
+// Atomically verify ownership and delete a short URL in a single SQL CTE, evicting cache across all nodes
 export async function deleteUserShortUrl(urlId: string, userId: string): Promise<void> {
   const result = await pool.query<{ existed: boolean; deleted_code: string | null }>(
     `WITH target AS (
@@ -253,5 +253,5 @@ export async function deleteUserShortUrl(urlId: string, userId: string): Promise
     throw new ForbiddenError('You do not have permission to delete this short URL.');
   }
 
-  evictRedirectCache(row.deleted_code);
+  await evictRedirectCache(row.deleted_code);
 }

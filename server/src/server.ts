@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { startClickFlushLoop, stopAndFlushClickBuffer } from './cache/redirectCache.js';
+import { closeRedis, connectRedis } from './cache/redisClient.js';
 import { env } from './config/env.js';
 import { closeDatabase, connectDatabaseWithRetry } from './db/index.js';
 import { closePasswordPool } from './utils/passwordPool.js';
@@ -24,16 +25,23 @@ function warnOnCrossSiteCookieMismatch(): void {
   }
 }
 
-// Verify PostgreSQL connectivity first, then start the HTTP server with click batching & graceful shutdown
+// Verify PostgreSQL + Redis connectivity, start click batching, and configure graceful drain
 async function startServer(): Promise<void> {
   warnOnCrossSiteCookieMismatch();
   await connectDatabaseWithRetry();
   console.log('PostgreSQL connected');
+
+  if (env.redisUrl) {
+    await connectRedis();
+    console.log('Redis connected');
+  }
+
   startClickFlushLoop();
 
   const app = createApp();
   const server: Server = app.listen(env.port, () => {
-    console.log(`Server is running on port ${env.port} (${env.nodeEnv})`);
+    const label = env.instanceId ? ` [${env.instanceId}]` : '';
+    console.log(`Server${label} is running on port ${env.port} (${env.nodeEnv})`);
   });
 
   let shuttingDown = false;
@@ -54,14 +62,14 @@ async function startServer(): Promise<void> {
       }
 
       Promise.allSettled([stopAndFlushClickBuffer(), closePasswordPool()])
-        .then(() => closeDatabase())
+        .then(() => Promise.allSettled([closeRedis(), closeDatabase()]))
         .then(() => {
           clearTimeout(forceExitTimer);
           process.exit(closeError ? 1 : 0);
         })
         .catch((dbError: unknown) => {
           const message = dbError instanceof Error ? dbError.message : String(dbError);
-          console.error('Error closing database pool:', message);
+          console.error('Error during shutdown cleanup:', message);
           process.exit(1);
         });
     });
