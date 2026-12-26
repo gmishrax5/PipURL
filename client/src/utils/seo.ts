@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const SITE_ORIGIN = 'https://pip-url.vercel.app';
+const SITE_ORIGIN = 'https://pipurl.vercel.app';
 
 export interface PageSeoOptions {
   title: string;

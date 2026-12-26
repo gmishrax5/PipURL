@@ -211,8 +211,8 @@ Open `http://localhost:5173` in your browser (matching `CLIENT_URL` so `HttpOnly
 ## Deployment Checklist
 
 - **Database (Neon PostgreSQL):** Use the pooled connection string for `DATABASE_URL` and optionally the unpooled host for `DIRECT_URL` when running migrations.
-- **Backend (Render / Railway / Fly.io):** Set root directory to `PipURL/server`, build command `npm install && npm run build`, start command `npm start`, health check path `/api/ready`, and set `NODE_ENV=production`, `DATABASE_URL`, `APP_URL`, `CLIENT_URL`, a 32+ char `JWT_SECRET`, and `COOKIE_SAME_SITE` (`lax` for same root domain, `none` for cross-domain HTTPS).
-- **Frontend (Vercel / Cloudflare Pages):** Set root directory to `PipURL/client`, build command `npm run build`, output directory `dist`, and `VITE_API_URL` to your deployed backend URL. `vercel.json` handles SPA route rewrites for `/auth` and `/dashboard`.
+- **Backend (AWS EC2 / Docker Compose):** Deploy `PipURL/server` directly with PM2 + Nginx or run the multi-replica cluster (`Nginx least_conn LB -> server-1..4 -> Redis (volatile-lfu)`) via `docker compose --env-file ./server/.env up -d --build`. Ensure `NODE_ENV=production`, `DATABASE_URL`, `APP_URL`, `CLIENT_URL`, a 32+ char `JWT_SECRET`, and `COOKIE_SAME_SITE` are configured.
+- **Frontend (Vercel):** Set root directory to `PipURL/client`, build command `npm run build`, output directory `dist`, and leave `VITE_API_URL` unset when using `vercel.json` same-origin `/api/*` rewrites to your EC2 backend. `vercel.json` also handles SPA route rewrites for `/auth` and `/dashboard`.
 
 ## Verification Scripts
 

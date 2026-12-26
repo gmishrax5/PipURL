@@ -4,4 +4,4 @@ Disallow: /auth
 Disallow: /dashboard
 Disallow: /api/
 
-Sitemap: https://pip-url.vercel.app/sitemap.xml
+Sitemap: https://pipurl.vercel.app/sitemap.xml
