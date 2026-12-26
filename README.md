@@ -27,6 +27,10 @@
 | :---: | :---: | :---: | :---: | :---: |
 | **27.9 ms** | **469.5 req/s** | **518.9 req/s** | **4** stateless | every **3 s** |
 
+<br />
+
+<img src="https://github.com/user-attachments/assets/749f116d-e924-46c0-96d3-ce08466d73bb" alt="PipURL App Preview" width="100%" />
+
 </div>
 
 ---
