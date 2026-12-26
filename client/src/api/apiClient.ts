@@ -22,6 +22,7 @@ export interface ApiRequestOptions {
   readonly body?: unknown;
   readonly fallbackError?: string;
   readonly credentials?: RequestCredentials;
+  readonly retry?: boolean;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -37,6 +38,7 @@ export async function apiRequest<T>(
     body,
     fallbackError = 'Request failed.',
     credentials = 'include',
+    retry,
   }: ApiRequestOptions = {}
 ): Promise<T> {
   const init: RequestInit = {
@@ -50,7 +52,8 @@ export async function apiRequest<T>(
   }
 
   const targetUrl = `${API_URL}${path}`;
-  const maxAttempts = method === 'GET' ? 2 : 1;
+  const shouldRetry = retry ?? method === 'GET';
+  const maxAttempts = shouldRetry ? 2 : 1;
   let res: Response | null = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {

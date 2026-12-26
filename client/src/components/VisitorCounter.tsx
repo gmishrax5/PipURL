@@ -46,6 +46,7 @@ async function resolveVisitorPayload(): Promise<number | null> {
     const data = await apiRequest<{ count?: unknown }>('/api/visitor', {
       method: isAlreadyCounted ? 'GET' : 'POST',
       credentials: 'omit',
+      retry: false,
     });
 
     if (typeof data.count === 'number') {

@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { env } from '../config/env.js';
 import { db, pool } from '../db/index.js';
-import { siteMetrics } from '../db/schema.js';
+import { siteMetrics, siteVisitors } from '../db/schema.js';
 
 export const VISITOR_METRIC_KEY = 'unique_visitors';
 const CACHE_TTL_MS = 15_000;
 const MAX_LOCAL_HASHES = 5_000;
+const SOFT_WRITE_TIMEOUT_MS = 700;
 
 interface CachedTotal {
   value: number;
@@ -77,6 +78,33 @@ function rememberVisitorHash(hash: string): void {
   seenVisitorHashes.add(hash);
 }
 
+// Preload initial visitor count and recent seen hashes into RAM at server startup
+// so GET and repeat POST requests respond in <1ms without hitting Neon.
+export async function warmVisitorStore(): Promise<void> {
+  try {
+    const [count, recentVisitors] = await Promise.all([
+      refreshVisitorCount(),
+      db
+        .select({ visitorHash: siteVisitors.visitorHash })
+        .from(siteVisitors)
+        .orderBy(desc(siteVisitors.firstSeenAt))
+        .limit(MAX_LOCAL_HASHES),
+    ]);
+
+    for (let i = recentVisitors.length - 1; i >= 0; i--) {
+      const row = recentVisitors[i];
+      if (row) rememberVisitorHash(row.visitorHash);
+    }
+
+    if (count === null) {
+      updateVisitorCache(0);
+    }
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`Visitor store warm-up skipped: ${message}`);
+  }
+}
+
 // Coalesced PostgreSQL read shared across concurrent GET hits and startup pre-warming
 export async function refreshVisitorCount(): Promise<number | null> {
   if (inflightRead) return inflightRead;
@@ -102,7 +130,7 @@ export async function refreshVisitorCount(): Promise<number | null> {
   return inflightRead;
 }
 
-// Serve cached count within 15s (triggering background refresh when stale)
+// Serve cached count immediately (triggering background refresh when stale)
 export async function getVisitorCount(): Promise<number> {
   const cached = getInMemoryVisitorCount();
   if (cached) {
@@ -119,7 +147,7 @@ export async function getVisitorCount(): Promise<number> {
   return fresh;
 }
 
-// Fast-path seen visitors in memory when warm; otherwise run atomic 1-RTT SQL dedup + increment
+// Fast-path seen visitors in memory; cap cold Neon POST latency at 700ms when cache is warm
 export async function recordUniqueVisitor(visitorHash: string): Promise<number> {
   const cached = getInMemoryVisitorCount();
   if (seenVisitorHashes.has(visitorHash) && cached) {
@@ -129,14 +157,39 @@ export async function recordUniqueVisitor(visitorHash: string): Promise<number> 
     return cached.value;
   }
 
-  const result = await pool.query<{ count: number }>(TRACK_VISITOR_SQL, [
-    visitorHash,
-    VISITOR_METRIC_KEY,
-  ]);
-  const count = Number(result.rows[0]?.count ?? 0);
+  const persistPromise = pool
+    .query<{ count: number }>(TRACK_VISITOR_SQL, [visitorHash, VISITOR_METRIC_KEY])
+    .then((result) => {
+      const count = Number(result.rows[0]?.count ?? 0);
+      rememberVisitorHash(visitorHash);
+      updateVisitorCache(count);
+      return count;
+    });
 
-  rememberVisitorHash(visitorHash);
-  updateVisitorCache(count);
+  if (!cached) {
+    return persistPromise;
+  }
 
-  return count;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<number>((resolve) => {
+    timeoutId = setTimeout(() => {
+      // Optimistically bump warm cache while background SQL finishes and reconciles
+      rememberVisitorHash(visitorHash);
+      const optimistic = (cachedTotal?.value ?? cached.value) + 1;
+      updateVisitorCache(optimistic);
+      resolve(optimistic);
+    }, SOFT_WRITE_TIMEOUT_MS);
+    timeoutId.unref();
+  });
+
+  // Ensure background write rejections don't crash the process if timeout resolved first
+  persistPromise.catch(() => undefined);
+
+  try {
+    return await Promise.race([persistPromise, timeoutPromise]);
+  } finally {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
+  }
 }
