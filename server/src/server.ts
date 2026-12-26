@@ -1,7 +1,10 @@
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
+import { startClickFlushLoop, stopAndFlushClickBuffer } from './cache/redirectCache.js';
 import { env } from './config/env.js';
 import { closeDatabase, connectDatabaseWithRetry } from './db/index.js';
+import { refreshVisitorCount } from './service/visitor.service.js';
+import { closePasswordPool } from './utils/passwordPool.js';
 
 function warnOnCrossSiteCookieMismatch(): void {
   if (env.nodeEnv !== 'production' || env.cookieSameSite === 'none') return;
@@ -22,11 +25,13 @@ function warnOnCrossSiteCookieMismatch(): void {
   }
 }
 
-// Verify PostgreSQL connectivity first, then start the HTTP server with graceful shutdown
+// Verify PostgreSQL connectivity first, then start the HTTP server with click batching & graceful shutdown
 async function startServer(): Promise<void> {
   warnOnCrossSiteCookieMismatch();
   await connectDatabaseWithRetry();
   console.log('PostgreSQL connected');
+  void refreshVisitorCount();
+  startClickFlushLoop();
 
   const app = createApp();
   const server: Server = app.listen(env.port, () => {
@@ -50,7 +55,8 @@ async function startServer(): Promise<void> {
         console.error('Error closing HTTP server:', closeError.message);
       }
 
-      closeDatabase()
+      Promise.allSettled([stopAndFlushClickBuffer(), closePasswordPool()])
+        .then(() => closeDatabase())
         .then(() => {
           clearTimeout(forceExitTimer);
           process.exit(closeError ? 1 : 0);

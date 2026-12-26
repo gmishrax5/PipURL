@@ -6,9 +6,11 @@ import * as schema from './schema.js';
 // PostgreSQL connection pool tuned for Neon's pooled endpoint
 export const pool = new Pool({
   connectionString: env.databaseUrl,
-  max: 10,
+  max: 20,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 15_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
 });
 
 // Log idle pool client errors rather than crashing the Node process

@@ -1,5 +1,4 @@
-import { createRoute } from '@tanstack/react-router';
-import AuthPage from '../pages/AuthPage';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import {
   redirectIfAuthenticated,
   sanitizeRedirectPath,
@@ -11,8 +10,7 @@ export interface AuthSearchParams {
   redirect?: InternalRedirectTarget;
 }
 
-// Auth route (/auth) that renders the Login / Register page.
-// Redirects already-signed-in users away and validates optional ?redirect=/... paths.
+// Auth route (/auth) lazy-loaded so the "/" landing chunk stays lightweight.
 export const authRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/auth',
@@ -20,5 +18,5 @@ export const authRoute = createRoute({
     redirect: sanitizeRedirectPath(search.redirect),
   }),
   beforeLoad: ({ context, search }) => redirectIfAuthenticated({ context, search }),
-  component: AuthPage,
+  component: lazyRouteComponent(() => import('../pages/AuthPage')),
 });

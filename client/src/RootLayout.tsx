@@ -1,6 +1,7 @@
 import { Outlet } from '@tanstack/react-router';
 import { ArrowUpRightIcon, GitHubIcon } from './components/Icons';
 import Navbar from './components/Navbar';
+import VisitorCounter from './components/VisitorCounter';
 
 const GITHUB_REPO_URL = 'https://github.com/gmishrax5/PipURL';
 const CREATOR_URL = 'https://gouravv.me';
@@ -40,18 +41,22 @@ function RootLayout() {
             </a>
           </div>
 
-          <a
-            href={CREATOR_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="group inline-flex items-center gap-1.5 self-start text-zinc-400 transition hover:text-white sm:self-auto"
-          >
-            <span>Crafted by</span>
-            <span className="font-mono font-medium text-white underline decoration-[#a3e635]/60 underline-offset-4 transition group-hover:text-[#a3e635] group-hover:decoration-[#a3e635]">
-              gouravv.me
-            </span>
-            <ArrowUpRightIcon className="h-3 w-3 text-zinc-600 transition group-hover:text-[#a3e635]" />
-          </a>
+          <div className="flex flex-wrap items-center gap-3">
+            <VisitorCounter />
+
+            <a
+              href={CREATOR_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-white"
+            >
+              <span>Crafted by</span>
+              <span className="font-mono font-medium text-white underline decoration-[#a3e635]/60 underline-offset-4 transition group-hover:text-[#a3e635] group-hover:decoration-[#a3e635]">
+                gouravv.me
+              </span>
+              <ArrowUpRightIcon className="h-3 w-3 text-zinc-600 transition group-hover:text-[#a3e635]" />
+            </a>
+          </div>
         </div>
       </footer>
     </div>

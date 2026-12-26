@@ -2,9 +2,17 @@ import type {
   AuthMessageResponse,
   CreateShortUrlInput,
   CreateShortUrlResponse,
+  UrlSortMode,
   UserUrlsResponse,
 } from '../types';
 import { apiRequest } from './apiClient';
+
+export interface GetMyShortUrlsParams {
+  readonly page?: number;
+  readonly limit?: number;
+  readonly sort?: UrlSortMode;
+  readonly search?: string;
+}
 
 // Send a long URL (and optional custom slug when logged in) to POST /api/create/
 export async function createShortUrl(input: CreateShortUrlInput): Promise<string> {
@@ -24,9 +32,25 @@ export async function createShortUrl(input: CreateShortUrlInput): Promise<string
   return shortUrl;
 }
 
-// Fetch paginated short URLs owned by the currently authenticated user
-export function getMyShortUrls(page = 1, limit = 50): Promise<UserUrlsResponse> {
-  return apiRequest<UserUrlsResponse>(`/api/urls?page=${page}&limit=${limit}`, {
+// Fetch server-filtered, server-sorted, paginated short URLs plus true account summary
+export function getMyShortUrls({
+  page = 1,
+  limit = 50,
+  sort = 'newest',
+  search = '',
+}: GetMyShortUrlsParams = {}): Promise<UserUrlsResponse> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    sort,
+  });
+
+  const trimmedSearch = search.trim();
+  if (trimmedSearch) {
+    params.set('q', trimmedSearch);
+  }
+
+  return apiRequest<UserUrlsResponse>(`/api/urls?${params.toString()}`, {
     fallbackError: 'Could not load your short URLs.',
   });
 }

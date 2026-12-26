@@ -16,11 +16,19 @@ export interface ShortUrlItem {
   readonly createdAt?: string;
 }
 
+export type UrlSortMode = 'newest' | 'clicks';
+
 export interface PaginationMeta {
   readonly page: number;
   readonly limit: number;
   readonly total: number;
   readonly totalPages: number;
+}
+
+export interface UserUrlsSummary {
+  readonly totalLinks: number;
+  readonly totalClicks: number;
+  readonly topLink: ShortUrlItem | null;
 }
 
 export interface LoginCredentials {
@@ -63,6 +71,7 @@ export interface UserUrlsResponse {
   readonly success: true;
   readonly urls: ShortUrlItem[];
   readonly pagination: PaginationMeta;
+  readonly summary?: UserUrlsSummary;
 }
 
 export interface RouterContext {

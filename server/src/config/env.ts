@@ -34,6 +34,7 @@ const envSchema = z
       .default('7d'),
     CLIENT_URL: z.string().optional(),
     COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
+    VISITOR_HASH_SALT: z.string().optional().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
@@ -80,6 +81,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>) {
     jwtExpiresIn: data.JWT_EXPIRES_IN,
     corsOrigins: parsedOrigins.length > 0 ? parsedOrigins : DEFAULT_CORS_ORIGINS,
     cookieSameSite: data.COOKIE_SAME_SITE,
+    visitorHashSalt: data.VISITOR_HASH_SALT,
   };
 }
 

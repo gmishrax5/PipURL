@@ -9,7 +9,7 @@ import {
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../utils/errors.js';
 import {
   type CreateShortUrlInput,
-  paginationQuerySchema,
+  listUrlsQuerySchema,
   shortCodeParamSchema,
   urlIdParamSchema,
 } from '../validators/shortUrl.validator.js';
@@ -41,14 +41,14 @@ export async function redirectFromShortUrl(req: Request, res: Response): Promise
   res.redirect(302, destinationUrl);
 }
 
-// Handle GET /api/urls: return paginated short links owned by the logged-in user
+// Handle GET /api/urls: return paginated/filtered short links plus aggregate summary
 export async function getMyShortUrls(req: Request, res: Response): Promise<void> {
   if (!req.user) {
     throw new UnauthorizedError('Authentication required.');
   }
 
-  const { page, limit } = paginationQuerySchema.parse(req.query);
-  const result = await listUserShortUrls(req.user.id, page, limit);
+  const { page, limit, sort, q } = listUrlsQuerySchema.parse(req.query);
+  const result = await listUserShortUrls(req.user.id, page, limit, sort, q);
   const urls = result.items.map((item) => ({
     id: item.id,
     full_url: item.fullUrl,
@@ -58,6 +58,17 @@ export async function getMyShortUrls(req: Request, res: Response): Promise<void>
     createdAt: item.createdAt,
   }));
 
+  const topLink = result.summary.topLink
+    ? {
+        id: result.summary.topLink.id,
+        full_url: result.summary.topLink.fullUrl,
+        short_code: result.summary.topLink.shortCode,
+        short_url: `${env.appUrl}${result.summary.topLink.shortCode}`,
+        clicks: result.summary.topLink.clicks,
+        createdAt: result.summary.topLink.createdAt,
+      }
+    : null;
+
   res.status(200).json({
     success: true,
     urls,
@@ -66,6 +77,11 @@ export async function getMyShortUrls(req: Request, res: Response): Promise<void>
       limit: result.limit,
       total: result.total,
       totalPages: result.totalPages,
+    },
+    summary: {
+      totalLinks: result.summary.totalLinks,
+      totalClicks: result.summary.totalClicks,
+      topLink,
     },
   });
 }

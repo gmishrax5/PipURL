@@ -21,6 +21,7 @@ export interface ApiRequestOptions {
   readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly body?: unknown;
   readonly fallbackError?: string;
+  readonly credentials?: RequestCredentials;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -28,14 +29,19 @@ function sleep(ms: number): Promise<void> {
 }
 
 // Shared typed fetch wrapper used by all API modules.
-// Always sends credentials and retries idempotent GET calls once on transient network/502/503 blips.
+// Always sends credentials by default and retries idempotent GET calls once on transient network/502/503 blips.
 export async function apiRequest<T>(
   path: string,
-  { method = 'GET', body, fallbackError = 'Request failed.' }: ApiRequestOptions = {}
+  {
+    method = 'GET',
+    body,
+    fallbackError = 'Request failed.',
+    credentials = 'include',
+  }: ApiRequestOptions = {}
 ): Promise<T> {
   const init: RequestInit = {
     method,
-    credentials: 'include',
+    credentials,
   };
 
   if (body !== undefined) {

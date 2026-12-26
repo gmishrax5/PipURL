@@ -1,5 +1,16 @@
-import { count, desc, eq, sql } from 'drizzle-orm';
-import { db } from '../db/index.js';
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import {
+  evictRedirectCache,
+  flushClickBuffer,
+  getCachedRedirectUrl,
+  hasPendingClickIncrements,
+  isKnownMissingShortCode,
+  markMissingShortCode,
+  recordRedirectClick,
+  runSingleflightLookup,
+  setRedirectCache,
+} from '../cache/redirectCache.js';
+import { db, pool } from '../db/index.js';
 import { shortUrls } from '../db/schema.js';
 import {
   AppError,
@@ -20,37 +31,53 @@ export interface UserShortUrlRecord {
   readonly createdAt: Date;
 }
 
+export interface UserUrlsSummary {
+  readonly totalLinks: number;
+  readonly totalClicks: number;
+  readonly topLink: UserShortUrlRecord | null;
+}
+
 export interface PaginatedShortUrls {
   readonly items: UserShortUrlRecord[];
   readonly total: number;
   readonly page: number;
   readonly limit: number;
   readonly totalPages: number;
+  readonly summary: UserUrlsSummary;
 }
 
-// Generate a unique random short code (retrying on rare collisions) or save a custom slug
+export type ListUrlsSortMode = 'newest' | 'clicks';
+
+function escapeLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+function validateHttpDestination(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new NotFoundError('Short URL not found.');
+    }
+    return parsed.href;
+  } catch {
+    throw new NotFoundError('Short URL not found.');
+  }
+}
+
+// Create a short URL in a single INSERT query and warm the redirect cache immediately
 export async function createShortUrl(
   fullUrl: string,
   userId?: string | null,
   slug?: string
 ): Promise<string> {
   if (slug) {
-    const [existing] = await db
-      .select({ id: shortUrls.id })
-      .from(shortUrls)
-      .where(eq(shortUrls.shortCode, slug))
-      .limit(1);
-
-    if (existing) {
-      throw new ConflictError('Custom slug already exists.');
-    }
-
     try {
       await db.insert(shortUrls).values({
         fullUrl,
         shortCode: slug,
         userId: userId ?? null,
       });
+      setRedirectCache(slug, fullUrl);
       return slug;
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
@@ -68,6 +95,7 @@ export async function createShortUrl(
         shortCode,
         userId: userId ?? null,
       });
+      setRedirectCache(shortCode, fullUrl);
       return shortCode;
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
@@ -80,43 +108,77 @@ export async function createShortUrl(
   throw new AppError('Could not generate a unique short URL. Please try again.', 500);
 }
 
-// Atomically increment clicks and return the destination URL for redirect
+// Resolve shortCode through L1 LRU cache + negative miss cache + singleflight DB read,
+// queuing click increments in memory for batched background flushing (zero DB row-lock in hot path).
 export async function getDestinationUrl(shortCode: string): Promise<string> {
-  const [record] = await db
-    .update(shortUrls)
-    .set({
-      clicks: sql`${shortUrls.clicks} + 1`,
-      updatedAt: new Date(),
-    })
-    .where(eq(shortUrls.shortCode, shortCode))
-    .returning({ fullUrl: shortUrls.fullUrl });
+  const cachedUrl = getCachedRedirectUrl(shortCode);
+  if (cachedUrl !== undefined) {
+    const safeUrl = validateHttpDestination(cachedUrl);
+    recordRedirectClick(shortCode);
+    return safeUrl;
+  }
 
-  if (!record) {
+  if (isKnownMissingShortCode(shortCode)) {
     throw new NotFoundError('Short URL not found.');
   }
 
-  // Defense-in-depth: ensure stored redirect targets always use http or https
-  try {
-    const parsed = new URL(record.fullUrl);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new NotFoundError('Short URL not found.');
+  const resolvedUrl = await runSingleflightLookup(shortCode, async () => {
+    const [record] = await db
+      .select({ fullUrl: shortUrls.fullUrl })
+      .from(shortUrls)
+      .where(eq(shortUrls.shortCode, shortCode))
+      .limit(1);
+
+    if (!record) {
+      markMissingShortCode(shortCode);
+      return null;
     }
-  } catch {
+
+    setRedirectCache(shortCode, record.fullUrl);
+    return record.fullUrl;
+  });
+
+  if (!resolvedUrl) {
     throw new NotFoundError('Short URL not found.');
   }
 
-  return record.fullUrl;
+  const safeUrl = validateHttpDestination(resolvedUrl);
+  recordRedirectClick(shortCode);
+  return safeUrl;
 }
 
-// Fetch paginated short URLs owned by the authenticated user (newest first)
+// Fetch filtered, sorted, paginated short URLs plus true account-wide totals
 export async function listUserShortUrls(
   userId: string,
   page: number,
-  limit: number
+  limit: number,
+  sort: ListUrlsSortMode = 'newest',
+  search = ''
 ): Promise<PaginatedShortUrls> {
-  const offset = (page - 1) * limit;
+  // Flush pending buffered clicks only if non-empty so dashboard stats and sort-by-clicks are 100% live
+  if (hasPendingClickIncrements()) {
+    await flushClickBuffer().catch(() => undefined);
+  }
 
-  const [items, countRows] = await Promise.all([
+  const offset = (page - 1) * limit;
+  const baseWhere = eq(shortUrls.userId, userId);
+  const trimmedSearch = search.trim();
+  const filteredWhere = trimmedSearch
+    ? and(
+        baseWhere,
+        or(
+          ilike(shortUrls.shortCode, `%${escapeLikePattern(trimmedSearch)}%`),
+          ilike(shortUrls.fullUrl, `%${escapeLikePattern(trimmedSearch)}%`)
+        )
+      )
+    : baseWhere;
+
+  const orderClauses =
+    sort === 'clicks'
+      ? [desc(shortUrls.clicks), desc(shortUrls.createdAt)]
+      : [desc(shortUrls.createdAt)];
+
+  const [items, countRows, summaryRows, topRows] = await Promise.all([
     db
       .select({
         id: shortUrls.id,
@@ -126,34 +188,70 @@ export async function listUserShortUrls(
         createdAt: shortUrls.createdAt,
       })
       .from(shortUrls)
-      .where(eq(shortUrls.userId, userId))
-      .orderBy(desc(shortUrls.createdAt))
+      .where(filteredWhere)
+      .orderBy(...orderClauses)
       .limit(limit)
       .offset(offset),
-    db.select({ total: count() }).from(shortUrls).where(eq(shortUrls.userId, userId)),
+    db.select({ total: count() }).from(shortUrls).where(filteredWhere),
+    db
+      .select({
+        totalLinks: count(),
+        totalClicks: sql<number>`COALESCE(SUM(${shortUrls.clicks}), 0)::int`,
+      })
+      .from(shortUrls)
+      .where(baseWhere),
+    db
+      .select({
+        id: shortUrls.id,
+        fullUrl: shortUrls.fullUrl,
+        shortCode: shortUrls.shortCode,
+        clicks: shortUrls.clicks,
+        createdAt: shortUrls.createdAt,
+      })
+      .from(shortUrls)
+      .where(baseWhere)
+      .orderBy(desc(shortUrls.clicks), desc(shortUrls.createdAt))
+      .limit(1),
   ]);
 
   const total = Number(countRows[0]?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / limit));
+  const summary: UserUrlsSummary = {
+    totalLinks: Number(summaryRows[0]?.totalLinks ?? 0),
+    totalClicks: Number(summaryRows[0]?.totalClicks ?? 0),
+    topLink: topRows[0] ?? null,
+  };
 
-  return { items, total, page, limit, totalPages };
+  return { items, total, page, limit, totalPages, summary };
 }
 
-// Delete a short URL only if it belongs to the authenticated user (403 otherwise)
+// Atomically verify ownership and delete a short URL in a single SQL CTE round-trip
 export async function deleteUserShortUrl(urlId: string, userId: string): Promise<void> {
-  const [record] = await db
-    .select({ id: shortUrls.id, userId: shortUrls.userId })
-    .from(shortUrls)
-    .where(eq(shortUrls.id, urlId))
-    .limit(1);
+  const result = await pool.query<{ existed: boolean; deleted_code: string | null }>(
+    `WITH target AS (
+       SELECT id, user_id, short_code
+       FROM short_urls
+       WHERE id = $1::uuid
+     ),
+     deleted AS (
+       DELETE FROM short_urls
+       WHERE id = $1::uuid AND user_id = $2::uuid
+       RETURNING short_code
+     )
+     SELECT
+       EXISTS(SELECT 1 FROM target) AS existed,
+       (SELECT short_code FROM deleted) AS deleted_code`,
+    [urlId, userId]
+  );
 
-  if (!record) {
+  const row = result.rows[0];
+  if (!row || !row.existed) {
     throw new NotFoundError('Short URL not found.');
   }
 
-  if (!record.userId || record.userId !== userId) {
+  if (!row.deleted_code) {
     throw new ForbiddenError('You do not have permission to delete this short URL.');
   }
 
-  await db.delete(shortUrls).where(eq(shortUrls.id, urlId));
+  evictRedirectCache(row.deleted_code);
 }

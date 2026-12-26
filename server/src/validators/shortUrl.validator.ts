@@ -53,6 +53,13 @@ export const paginationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+// Extended dashboard query params supporting server-side sorting and filtering
+export const listUrlsQuerySchema = paginationQuerySchema.extend({
+  sort: z.enum(['newest', 'clicks']).default('newest'),
+  q: z.string().trim().max(120).optional().default(''),
+});
+
 export type CreateShortUrlInput = z.infer<typeof createShortUrlSchema>;
 export type ShortCodeParamInput = z.infer<typeof shortCodeParamSchema>;
 export type PaginationQueryInput = z.infer<typeof paginationQuerySchema>;
+export type ListUrlsQueryInput = z.infer<typeof listUrlsQuerySchema>;

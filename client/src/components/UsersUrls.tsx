@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDeleteShortUrlMutation, useMyUrlsQuery } from '../queries/url.queries';
-import type { ShortUrlItem } from '../types';
+import type { ShortUrlItem, UrlSortMode } from '../types';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon, LinkIcon, TrashIcon } from './Icons';
-
-type SortMode = 'newest' | 'clicks';
 
 function extractHostname(rawUrl: string): string {
   try {
@@ -13,38 +11,31 @@ function extractHostname(rawUrl: string): string {
   }
 }
 
-// Paginated user links table with search, sorting, subtle proportional click gauges,
-// Copy (preserving real Railway link target), Visit, and 2-step Delete confirmation.
+// Paginated user links table with debounced server-side search & sorting,
+// proportional click gauges, Copy, Visit, and 2-step Delete confirmation.
 function UsersUrls() {
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError, error } = useMyUrlsQuery(page);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sortMode, setSortMode] = useState<UrlSortMode>('newest');
+  const { data, isLoading, isFetching, isError, error } = useMyUrlsQuery({
+    page,
+    sort: sortMode,
+    search: debouncedSearch,
+  });
   const deleteMutation = useDeleteShortUrlMutation();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [actionError, setActionError] = useState('');
   const copyTimerRef = useRef<number | null>(null);
   const confirmTimerRef = useRef<number | null>(null);
 
-  const urls = data?.urls ?? [];
-  const totalLinks = data?.pagination.total ?? urls.length;
-  const totalPages = data?.pagination.totalPages ?? 1;
-  const maxClicks = urls.reduce((highest, item) => Math.max(highest, item.clicks), 0);
-
-  const normalizedQuery = searchTerm.trim().toLowerCase();
-  const filteredUrls = normalizedQuery
-    ? urls.filter(
-        (item) =>
-          `pipurl/${item.short_code}`.toLowerCase().includes(normalizedQuery) ||
-          item.short_url.toLowerCase().includes(normalizedQuery) ||
-          item.full_url.toLowerCase().includes(normalizedQuery) ||
-          item.short_code.toLowerCase().includes(normalizedQuery)
-      )
-    : urls;
-
-  const displayedUrls =
-    sortMode === 'clicks' ? [...filteredUrls].sort((a, b) => b.clicks - a.clicks) : filteredUrls;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
 
   useEffect(() => {
     return () => {
@@ -56,6 +47,12 @@ function UsersUrls() {
       }
     };
   }, []);
+
+  const urls = data?.urls ?? [];
+  const totalAccountLinks = data?.summary?.totalLinks ?? data?.pagination.total ?? urls.length;
+  const totalFilteredLinks = data?.pagination.total ?? urls.length;
+  const totalPages = data?.pagination.totalPages ?? 1;
+  const maxClicks = urls.reduce((highest, item) => Math.max(highest, item.clicks), 0);
 
   async function handleCopy(item: ShortUrlItem) {
     setActionError('');
@@ -108,12 +105,12 @@ function UsersUrls() {
           <h2 className="font-display text-base font-semibold tracking-tight text-white">
             Your links
           </h2>
-          <span className="rounded-full border border-white/10 bg-black px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
-            {totalLinks}
+          <span className="rounded-full border border-white/10 bg-black px-2.5 py-0.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+            {debouncedSearch ? `${totalFilteredLinks} / ${totalAccountLinks}` : totalAccountLinks}
           </span>
         </div>
 
-        {urls.length > 0 && (
+        {(totalAccountLinks > 0 || searchTerm.length > 0) && (
           <div className="flex flex-wrap items-center gap-2">
             <div
               className="inline-flex rounded-xl border border-white/10 bg-black p-1 text-xs font-medium"
@@ -122,7 +119,10 @@ function UsersUrls() {
             >
               <button
                 type="button"
-                onClick={() => setSortMode('newest')}
+                onClick={() => {
+                  setSortMode('newest');
+                  setPage(1);
+                }}
                 className={`cursor-pointer rounded-lg px-2.5 py-1 transition ${
                   sortMode === 'newest'
                     ? 'bg-white/12 text-white'
@@ -133,7 +133,10 @@ function UsersUrls() {
               </button>
               <button
                 type="button"
-                onClick={() => setSortMode('clicks')}
+                onClick={() => {
+                  setSortMode('clicks');
+                  setPage(1);
+                }}
                 className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 transition ${
                   sortMode === 'clicks'
                     ? 'bg-white/12 text-white'
@@ -150,7 +153,10 @@ function UsersUrls() {
             <input
               type="search"
               value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setPage(1);
+              }}
               placeholder="Search slug or URL..."
               aria-label="Filter your short URLs"
               className="w-full rounded-xl border border-white/12 bg-black px-3.5 py-1.5 font-mono text-xs text-white outline-none placeholder:text-zinc-600 focus:border-white/35 sm:w-52"
@@ -177,22 +183,28 @@ function UsersUrls() {
             : 'Failed to load your short URLs.'}
         </p>
       ) : urls.length === 0 ? (
-        <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black text-zinc-400">
-            <LinkIcon className="h-4 w-4" />
-          </div>
-          <p className="mt-3 text-sm font-medium text-zinc-200">No links yet</p>
-          <p className="mt-1 text-xs text-zinc-500">
-            Shorten a URL above to create your first link.
+        debouncedSearch ? (
+          <p className="py-12 text-center font-mono text-xs text-zinc-500">
+            No matches for &ldquo;{debouncedSearch}&rdquo;.
           </p>
-        </div>
-      ) : displayedUrls.length === 0 ? (
-        <p className="py-12 text-center font-mono text-xs text-zinc-500">
-          No matches for &ldquo;{searchTerm}&rdquo;.
-        </p>
+        ) : (
+          <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black text-zinc-400">
+              <LinkIcon className="h-4 w-4" />
+            </div>
+            <p className="mt-3 text-sm font-medium text-zinc-200">No links yet</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Shorten a URL above to create your first link.
+            </p>
+          </div>
+        )
       ) : (
-        <ul className="divide-y divide-white/8">
-          {displayedUrls.map((item) => {
+        <ul
+          className={`divide-y divide-white/8 transition-opacity duration-150 ${
+            isFetching ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
+          {urls.map((item) => {
             const isDeleting = deleteMutation.isPending && deleteMutation.variables === item.id;
             const isConfirming = confirmDeleteId === item.id;
             const createdLabel = item.createdAt
@@ -238,7 +250,7 @@ function UsersUrls() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                   <div className="mr-1 flex min-w-[90px] flex-col gap-1 rounded-xl border border-white/8 bg-black px-3 py-1.5">
                     <div className="flex items-baseline justify-between gap-2 font-mono">
-                      <span className="text-xs font-semibold tabular-nums text-white">
+                      <span className="text-xs font-semibold text-white tabular-nums">
                         {item.clicks}
                       </span>
                       <span className="text-[10px] text-zinc-500">

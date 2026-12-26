@@ -106,7 +106,38 @@
       }
     </script>
 
-    <!-- Fonts -->
+    <!-- Prefetch unique visitor count before React hydrates -->
+    <script>
+      (() => {
+        try {
+          var counted = window.localStorage.getItem('site_visitor_recorded') === 'true';
+          window.__siteVisitorPromise = fetch('/api/visitor', {
+            method: counted ? 'GET' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            cache: 'no-store',
+          })
+            .then(function (r) {
+              var ct = r.headers.get('content-type') || '';
+              return r.ok && ct.indexOf('application/json') !== -1 ? r.json() : null;
+            })
+            .then(function (d) {
+              if (d && typeof d.count === 'number') {
+                window.localStorage.setItem('site_visitor_count', String(d.count));
+                if (!counted) window.localStorage.setItem('site_visitor_recorded', 'true');
+                return d.count;
+              }
+              return null;
+            })
+            .catch(function () {
+              return null;
+            });
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Preconnect API origin & fonts -->
+    <link rel="dns-prefetch" href="https://pipurl-production.up.railway.app" />
+    <link rel="preconnect" href="https://pipurl-production.up.railway.app" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -4,6 +4,7 @@ import { useLogoutMutation } from '../queries/auth.queries';
 import { selectAuthUser } from '../store/authSlice';
 import { useAppSelector } from '../store/hooks';
 import { ArrowUpRightIcon, BrandMark, GitHubIcon } from './Icons';
+import VisitorCounter from './VisitorCounter';
 
 const GITHUB_REPO_URL = 'https://github.com/gmishrax5/PipURL';
 const CREATOR_URL = 'https://gouravv.me';
@@ -65,6 +66,8 @@ function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          <VisitorCounter />
+
           <a
             href={GITHUB_REPO_URL}
             target="_blank"

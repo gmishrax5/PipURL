@@ -3,6 +3,7 @@ import test from 'node:test';
 import { loginSchema, registerSchema } from '../src/validators/auth.validator.js';
 import {
   createShortUrlSchema,
+  listUrlsQuerySchema,
   paginationQuerySchema,
   shortCodeParamSchema,
   urlIdParamSchema,
@@ -44,6 +45,12 @@ void test('shortCodeParamSchema, urlIdParamSchema, and paginationQuerySchema val
 
   assert.deepEqual(paginationQuerySchema.parse({}), { page: 1, limit: 50 });
   assert.deepEqual(paginationQuerySchema.parse({ page: '2', limit: '10' }), { page: 2, limit: 10 });
+  assert.deepEqual(listUrlsQuerySchema.parse({ sort: 'clicks', q: '  gh  ' }), {
+    page: 1,
+    limit: 50,
+    sort: 'clicks',
+    q: 'gh',
+  });
   assert.throws(() => paginationQuerySchema.parse({ page: '0' }));
   assert.throws(() => paginationQuerySchema.parse({ limit: '500' }));
 });

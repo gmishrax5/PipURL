@@ -7,7 +7,7 @@ import { useAppSelector } from '../store/hooks';
 import { usePageSeo } from '../utils/seo';
 
 // Protected workspace (/dashboard):
-// frosted KPI summary row, unified custom-slug composer, and paginated links table.
+// frosted KPI summary row backed by server-side account aggregates, composer, and links table.
 function DashboardPage() {
   usePageSeo({
     title: 'Dashboard — PipURL',
@@ -17,18 +17,21 @@ function DashboardPage() {
   });
 
   const user = useAppSelector(selectAuthUser);
-  const { data } = useMyUrlsQuery(1);
+  const { data } = useMyUrlsQuery({ page: 1 });
 
   if (!user) return null;
 
   const urls = data?.urls ?? [];
-  const totalLinks = data?.pagination.total ?? urls.length;
-  const hasMultiplePages = (data?.pagination.totalPages ?? 1) > 1;
-  const totalClicks = urls.reduce((sum, item) => sum + item.clicks, 0);
-  const topLink = urls.reduce<(typeof urls)[number] | null>(
-    (best, item) => (!best || item.clicks > best.clicks ? item : best),
-    null
-  );
+  const totalLinks = data?.summary?.totalLinks ?? data?.pagination.total ?? urls.length;
+  const totalClicks =
+    data?.summary?.totalClicks ?? urls.reduce((sum, item) => sum + item.clicks, 0);
+  const topLink =
+    data?.summary !== undefined
+      ? data.summary.topLink
+      : urls.reduce<(typeof urls)[number] | null>(
+          (best, item) => (!best || item.clicks > best.clicks ? item : best),
+          null
+        );
 
   return (
     <div className="animate-fade-rise mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -52,7 +55,7 @@ function DashboardPage() {
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Link metrics">
         <div className="glass-bevel rounded-2xl border border-white/10 bg-zinc-950/90 p-5">
           <p className="text-xs font-medium text-zinc-400">Total links</p>
-          <p className="font-display mt-2 text-3xl font-semibold tabular-nums text-white">
+          <p className="font-display mt-2 text-3xl font-semibold text-white tabular-nums">
             {totalLinks}
           </p>
           <p className="mt-1 text-xs text-zinc-500">Active in workspace</p>
@@ -63,12 +66,10 @@ function DashboardPage() {
             <p className="text-xs font-medium text-zinc-400">Total clicks</p>
             <span className="h-1.5 w-1.5 rounded-full bg-[#a3e635]" aria-hidden="true" />
           </div>
-          <p className="font-display mt-2 text-3xl font-semibold tabular-nums text-[#a3e635]">
+          <p className="font-display mt-2 text-3xl font-semibold text-[#a3e635] tabular-nums">
             {totalClicks}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">
-            {hasMultiplePages ? 'Latest page' : 'Across your links'}
-          </p>
+          <p className="mt-1 text-xs text-zinc-500">Across all your links</p>
         </div>
 
         <div className="glass-bevel flex flex-col justify-between rounded-2xl border border-white/10 bg-zinc-950/90 p-5">
